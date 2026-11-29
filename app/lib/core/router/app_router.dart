@@ -18,6 +18,7 @@ import '../../features/catalog/presentation/listing_detail_page.dart';
 import '../../features/chat/domain/chat_conversation.dart';
 import '../../features/chat/presentation/chat_list_page.dart';
 import '../../features/chat/presentation/conversation_page.dart';
+import '../../features/diagnostico/presentation/panel_modos_page.dart';
 import '../../features/home/presentation/home_shell.dart';
 import '../../features/rentals/presentation/payment_history_page.dart';
 import '../../features/rentals/presentation/seller_earnings_page.dart';
@@ -85,6 +86,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.sellerEarnings,
         builder: (context, state) => const SellerEarningsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.modosDemo,
+        builder: (context, state) => const PanelModosPage(),
       ),
       GoRoute(
         path: '${AppRoutes.listing}/:id',
