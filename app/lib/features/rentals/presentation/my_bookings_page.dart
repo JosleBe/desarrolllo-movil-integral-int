@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_routes.dart';
 import '../../catalog/presentation/price_format.dart';
+import '../../chat/domain/chat_conversation.dart';
+import '../../chat/presentation/providers/chat_providers.dart';
 import '../domain/rental.dart';
 import '../domain/rental_repository.dart';
 import 'payment_page.dart';
@@ -85,6 +89,12 @@ class _BookingTile extends ConsumerWidget {
             Wrap(
               spacing: 4,
               children: [
+                if (chatAllowedFor(rental.status))
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openChat(context, ref),
+                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                    label: const Text('Chat'),
+                  ),
                 if (rental.canPay)
                   FilledButton.icon(
                     onPressed: () => Navigator.of(context).push(
@@ -117,6 +127,20 @@ class _BookingTile extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openChat(BuildContext context, WidgetRef ref) async {
+    try {
+      final chat = await ref.read(chatActionsProvider).open(rental);
+      if (!context.mounted) return;
+      context.push(AppRoutes.chat(chat.id), extra: chat);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo abrir el chat: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _cancel(BuildContext context, WidgetRef ref) async {
