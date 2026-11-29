@@ -37,7 +37,8 @@ class UserFlowTest {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("truncate users, verification_tokens, revoked_tokens cascade");
+        jdbc.execute("truncate users, verification_tokens, password_reset_tokens, active_sessions, "
+                + "notifications, listings, favorites, rentals, incidents, revoked_tokens cascade");
         mailer.sent.clear();
         clock.set(java.time.Instant.parse("2026-11-03T16:00:00Z"));
     }

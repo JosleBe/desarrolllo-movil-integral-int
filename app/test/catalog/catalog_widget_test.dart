@@ -17,7 +17,14 @@ void main() {
     // Esperar a que el FutureProvider del mock cargue los datos
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.hintText == 'Buscar útiles...',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Buscar útiles...'), findsOneWidget);
   });
 
