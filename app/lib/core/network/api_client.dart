@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
+import '../config/logger_seguro.dart';
 import '../storage/token_storage.dart';
 
 /// Cliente HTTP compartido. Adjunta el JWT a cada petición y limpia la
@@ -37,12 +37,12 @@ final dioProvider = Provider<Dio>((ref) {
     ),
   );
 
-  if (kDebugMode) {
+  if (LoggerSeguro.habilitado) {
     dio.interceptors.add(
       LogInterceptor(
         requestBody: true,
         responseBody: true,
-        logPrint: (log) => debugPrint(log.toString()),
+        logPrint: (log) => LoggerSeguro.debug(log.toString(), tag: 'HTTP'),
       ),
     );
   }

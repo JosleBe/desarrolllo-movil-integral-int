@@ -16,6 +16,7 @@ abstract final class AppRoutes {
   static const chats = '/chats';
   static const paymentHistory = '/payment-history';
   static const sellerEarnings = '/seller-earnings';
+  static const modosDemo = '/modos-demo';
 
   /// Ruta de una conversación por id.
   static String chat(String id) => '$chats/$id';
@@ -24,7 +25,7 @@ abstract final class AppRoutes {
   static String listingDetail(String id) => '$listing/$id';
 
   /// Rutas accesibles sin sesión iniciada.
-  static const public = {login, register, verify, forgotPassword};
+  static const public = {login, register, verify, forgotPassword, modosDemo};
 
   /// Rutas que solo tienen sentido sin sesión iniciada.
   static const guestOnly = {login, register};

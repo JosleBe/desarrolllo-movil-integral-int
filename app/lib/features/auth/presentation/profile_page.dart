@@ -339,6 +339,11 @@ class _SecurityCard extends StatelessWidget {
               route: AppRoutes.notifications,
             ),
             const _SecurityTile(
+              icon: Icons.build_outlined,
+              label: 'Panel de modos y ambientes',
+              route: AppRoutes.modosDemo,
+            ),
+            const _SecurityTile(
               icon: Icons.delete_outline,
               label: 'Eliminar mi cuenta',
               route: AppRoutes.deleteAccount,

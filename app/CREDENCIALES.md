@@ -57,14 +57,14 @@
 
 ```bash
 # Correr en el navegador (web / PWA)
-flutter run -d chrome --dart-define-from-file=env/dev.json
+flutter run -d chrome --dart-define=AMBIENTE=dev
 
-# Correr en un celular conectado por USB (con depuración USB activada)
-flutter run --dart-define-from-file=env/dev.json
+# Correr en Android (emulador o USB) con flavor dev
+flutter run --flavor dev --dart-define=AMBIENTE=dev
 
-# Generar el APK instalable
-flutter build apk --release --dart-define-from-file=env/dev.json
-# Resultado: build/app/outputs/flutter-apk/app-release.apk
+# Generar el APK instalable de producción
+flutter build apk --release --flavor prod --dart-define=AMBIENTE=prod
+# Resultado: build/app/outputs/flutter-apk/prod-release.apk
 ```
 
 > El APK listo para instalar también está copiado en
@@ -72,8 +72,10 @@ flutter build apk --release --dart-define-from-file=env/dev.json
 
 ## Notas
 
-- La app usa mocks; cuando exista el backend, se conecta cambiando cada
-  `*RepositoryProvider` (en `lib/features/*/presentation/providers/`) de la
-  implementación `Mock...` a una con Dio, sin tocar la interfaz.
+- La app usa mocks; cambia a backend real con `USE_API=true` o con los
+  ambientes `qa` y `prod`.
+- Panel de modos: Mi perfil → Panel de modos y ambientes, o la ruta
+  `/modos-demo`. Muestra las banderas de compilación y permite simular logs
+  redactados y un fallo controlado.
 - En el emulador de Android, `localhost` del backend se apunta con `10.0.2.2`.
   En un celular físico se usaría la IP de la PC en la red local.
