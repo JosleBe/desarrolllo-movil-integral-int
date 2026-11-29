@@ -76,3 +76,29 @@ class UnexpectedAuthError extends AuthException {
   const UnexpectedAuthError()
     : super('Ocurrió un error inesperado. Intenta de nuevo.');
 }
+
+/// La contraseña actual no coincide (HU-29, HU-31).
+class IncorrectPassword extends AuthException {
+  const IncorrectPassword()
+    : super('La contraseña actual no es correcta');
+}
+
+/// Token de restablecimiento inválido, vencido o ya usado (HU-28).
+class InvalidResetToken extends AuthException {
+  const InvalidResetToken()
+    : super('El enlace de recuperación no es válido o ya expiró');
+}
+
+/// La cuenta tiene rentas activas o incidencias abiertas (HU-31).
+class AccountDeletionBlocked extends AuthException {
+  const AccountDeletionBlocked()
+    : super(
+        'No puedes eliminar tu cuenta mientras tengas rentas activas '
+        'o incidencias abiertas',
+      );
+}
+
+/// La cuenta ya fue eliminada o anonimizada (HU-31).
+class AccountDeleted extends AuthException {
+  const AccountDeleted() : super('Esta cuenta ya no está disponible');
+}

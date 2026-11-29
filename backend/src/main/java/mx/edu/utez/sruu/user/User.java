@@ -41,6 +41,10 @@ public class User {
     @Column(name = "verified_at")
     private Instant verifiedAt;
 
+    /** HU-31: fecha de baja lógica de la cuenta. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     /** Dato de contacto editable (HU-04). */
     @Column(length = 20)
     private String phone;
@@ -122,6 +126,19 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
+    /** HU-31: anonimiza la cuenta en vez de borrarla (historial y auditoría). */
+    public void anonymize(String email, String fullName, String passwordHash, Instant now) {
+        this.email = email;
+        this.fullName = fullName;
+        this.passwordHash = passwordHash;
+        this.deletedAt = now;
+        this.phone = null;
+        this.renter = false;
+        this.seller = false;
+        this.reception = false;
+        this.admin = false;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -164,5 +181,9 @@ public class User {
 
     public boolean isAdmin() {
         return admin;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
     }
 }

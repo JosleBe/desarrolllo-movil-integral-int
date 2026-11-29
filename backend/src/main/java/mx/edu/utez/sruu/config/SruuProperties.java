@@ -11,11 +11,14 @@ public record SruuProperties(
         Verification verification,
         String mailFrom,
         Cors cors,
-        boolean seedDemo) {
+        boolean seedDemo,
+        PasswordReset passwordReset) {
 
     public record Jwt(String secret, Duration ttl) {}
 
     public record Verification(Duration ttl, Duration resendCooldown, int maxAttempts) {}
+
+    public record PasswordReset(Duration ttl) {}
 
     public record Cors(List<String> allowedOriginPatterns) {}
 }

@@ -19,13 +19,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.account.ActiveSession;
+import mx.edu.utez.sruu.account.ActiveSessionRepository;
+import mx.edu.utez.sruu.account.PasswordChanged;
+import mx.edu.utez.sruu.account.PasswordResetRequested;
 import mx.edu.utez.sruu.common.ApiException;
 import mx.edu.utez.sruu.config.SruuProperties;
 import mx.edu.utez.sruu.user.User;
 import mx.edu.utez.sruu.user.UserRepository;
 
 @Service
-class AuthService {
+public class AuthService {
 
     record Session(String accessToken, Instant expiresAt, User user) {}
 
@@ -33,6 +37,8 @@ class AuthService {
 
     private final UserRepository users;
     private final VerificationTokenRepository verificationTokens;
+    private final PasswordResetTokenRepository passwordResetTokens;
+    private final ActiveSessionRepository activeSessions;
     private final RevokedTokenRepository revokedTokens;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
@@ -46,6 +52,8 @@ class AuthService {
     AuthService(
             UserRepository users,
             VerificationTokenRepository verificationTokens,
+            PasswordResetTokenRepository passwordResetTokens,
+            ActiveSessionRepository activeSessions,
             RevokedTokenRepository revokedTokens,
             PasswordEncoder passwordEncoder,
             TokenService tokenService,
@@ -54,6 +62,8 @@ class AuthService {
             Clock clock) {
         this.users = users;
         this.verificationTokens = verificationTokens;
+        this.passwordResetTokens = passwordResetTokens;
+        this.activeSessions = activeSessions;
         this.revokedTokens = revokedTokens;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -147,10 +157,54 @@ class AuthService {
         issueVerification(user);
     }
 
+    // ---------- HU-28 ----------
+
+    /** Siempre responde igual: no revela si el correo está registrado. */
+    @Transactional
+    void requestPasswordReset(String rawEmail) {
+        final User user = users.findByEmailIgnoreCase(InstitutionalEmail.normalize(rawEmail)).orElse(null);
+        if (user == null || user.getDeletedAt() != null) return;
+        final Instant now = clock.instant();
+        passwordResetTokens.findByUserNewestFirst(user.getId()).forEach(t -> t.revoke(now));
+        final String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
+        passwordResetTokens.save(PasswordResetToken.issue(
+                user, codeHash(user, code), now, now.plus(props.passwordReset().ttl())));
+        events.publishEvent(new PasswordResetRequested(user.getEmail(), user.getFullName(), code));
+    }
+
+    /** Código de un solo uso: al confirmar se cierran todas las sesiones. */
+    @Transactional
+    void confirmPasswordReset(String rawEmail, String code, String newPassword) {
+        final User user = users.findByEmailIgnoreCase(InstitutionalEmail.normalize(rawEmail))
+                .filter(u -> u.getDeletedAt() == null)
+                .orElseThrow(AuthService::invalidResetCode);
+        final PasswordResetToken current = passwordResetTokens.findByUserNewestFirst(user.getId()).stream()
+                .findFirst()
+                .filter(t -> !t.isConsumed())
+                .orElseThrow(AuthService::invalidResetCode);
+        final Instant now = clock.instant();
+        final Map<String, Object> email = Map.of("email", user.getEmail());
+        if (current.isExpiredAt(now)) {
+            throw new ApiException(HttpStatus.GONE, "RESET_TOKEN_EXPIRED",
+                    "Este código venció. Pide uno nuevo.", email);
+        }
+        if (!current.matches(codeHash(user, code.trim()))) {
+            throw invalidResetCode();
+        }
+        if (!PasswordPolicy.isAcceptable(newPassword)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "WEAK_PASSWORD",
+                    "La contraseña debe tener entre 8 y 72 caracteres.");
+        }
+        current.markUsed(now);
+        user.replacePasswordHash(passwordEncoder.encode(newPassword));
+        revokeAllSessions(user.getId(), now);
+        events.publishEvent(new PasswordChanged(user.getEmail(), user.getFullName()));
+    }
+
     // ---------- HU-03 ----------
 
-    @Transactional(readOnly = true)
-    Session login(String rawEmail, String password) {
+    @Transactional
+    Session login(String rawEmail, String password, String device) {
         final User user = users.findByEmailIgnoreCase(InstitutionalEmail.normalize(rawEmail)).orElse(null);
         final boolean matches = passwordEncoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !matches) {
@@ -162,14 +216,22 @@ class AuthService {
                     "Tu cuenta aún no está verificada.", Map.of("email", user.getEmail()));
         }
         final TokenService.IssuedToken token = tokenService.issue(user);
+        final String safeDevice = device == null || device.isBlank()
+                ? "Dispositivo"
+                : device.trim();
+        activeSessions.save(ActiveSession.issue(
+                user, token.jti(), safeDevice.length() > 120 ? safeDevice.substring(0, 120) : safeDevice,
+                clock.instant(), token.expiresAt()));
         return new Session(token.value(), token.expiresAt(), user);
     }
 
     @Transactional
     void logout(String jti, Instant expiresAt) {
-        if (jti != null && !revokedTokens.existsById(jti)) {
+        if (jti == null) return;
+        if (!revokedTokens.existsById(jti)) {
             revokedTokens.save(new RevokedToken(jti, expiresAt));
         }
+        activeSessions.findByJti(jti).ifPresent(s -> s.revoke(clock.instant()));
     }
 
     @Transactional(readOnly = true)
@@ -207,6 +269,47 @@ class AuthService {
     private static ApiException emailTaken() {
         return new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_REGISTERED",
                 "Ya existe una cuenta con este correo.");
+    }
+
+    static ApiException invalidResetCode() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "RESET_TOKEN_INVALID",
+                "El código de recuperación no es válido o ya expiró.");
+    }
+
+    /** Cierra una sesión concreta sin afectar a las demás. */
+    @Transactional
+    public void revokeSession(UUID userId, UUID sessionId, Instant now) {
+        final ActiveSession session = activeSessions.findById(sessionId)
+                .filter(s -> s.getUserId().equals(userId))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND",
+                        "No existe esa sesión."));
+        revokeOne(session, now);
+    }
+
+    /** Cierra sesiones activas y mete su jti en la lista de revocados. */
+    public void revokeAllSessions(UUID userId, Instant now) {
+        for (ActiveSession session : activeSessions.findAllByUser(userId)) {
+            revokeOne(session, now);
+        }
+        passwordResetTokens.findByUserNewestFirst(userId).forEach(t -> t.revoke(now));
+    }
+
+    /** El cambio de clave conserva la sesión actual y cierra las demás (HU-29). */
+    public void revokeOtherSessions(UUID userId, String currentJti, Instant now) {
+        for (ActiveSession session : activeSessions.findAllByUser(userId)) {
+            if (currentJti == null || !currentJti.equals(session.getJti())) {
+                revokeOne(session, now);
+            }
+        }
+    }
+
+    private void revokeOne(ActiveSession session, Instant now) {
+        if (!session.isRevoked()) {
+            session.revoke(now);
+            if (!revokedTokens.existsById(session.getJti())) {
+                revokedTokens.save(new RevokedToken(session.getJti(), session.getExpiresAt()));
+            }
+        }
     }
 
     static String sha256(String value) {

@@ -117,7 +117,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             )
                           : const Text('Iniciar sesión'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: state.isLoading
+                          ? null
+                          : () => context.push(AppRoutes.forgotPassword),
+                      child: const Text('¿Olvidaste tu contraseña?'),
+                    ),
                     TextButton(
                       onPressed: state.isLoading
                           ? null

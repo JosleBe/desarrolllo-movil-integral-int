@@ -18,7 +18,7 @@ import mx.edu.utez.sruu.user.User;
 @Service
 class TokenService {
 
-    record IssuedToken(String value, Instant expiresAt) {}
+    record IssuedToken(String value, Instant expiresAt, String jti) {}
 
     private final JwtEncoder encoder;
     private final SruuProperties props;
@@ -33,10 +33,11 @@ class TokenService {
     IssuedToken issue(User user) {
         final Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         final Instant expiresAt = now.plus(props.jwt().ttl());
+        final String jti = UUID.randomUUID().toString();
         final JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("sruu")
                 .subject(user.getId().toString())
-                .id(UUID.randomUUID().toString())
+                .id(jti)
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .claim("email", user.getEmail())
@@ -44,6 +45,6 @@ class TokenService {
                 .build();
         final JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         final String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new IssuedToken(value, expiresAt);
+        return new IssuedToken(value, expiresAt, jti);
     }
 }

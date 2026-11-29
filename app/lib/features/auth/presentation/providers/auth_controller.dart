@@ -69,6 +69,12 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthState();
   }
 
+  /// Vuelve a consultar la sesión (la usa la baja de cuenta, HU-31).
+  Future<void> refreshSession() async {
+    final user = await _repository.currentUser();
+    state = AuthState(user: user);
+  }
+
   void clearError() => state = state.copyWith(clearError: true);
 
   /// Ejecuta una operación controlando loading, error y estado de sesión.
