@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../catalog/presentation/my_listings_page.dart';
 import '../../rentals/presentation/my_bookings_page.dart';
 import '../../rentals/presentation/my_rentals_page.dart';
@@ -93,6 +95,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     _PermissionsCard(permissions: user.permissions),
                     const SizedBox(height: 16),
                     _HistoryCard(permissions: user.permissions),
+                    const SizedBox(height: 16),
+                    const _SecurityCard(),
                     const SizedBox(height: 16),
                     TextFormField(
                       initialValue: user.email,
@@ -266,6 +270,85 @@ class _HistoryCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Seguridad y ciclo de vida de la cuenta (HU-29, HU-30, HU-31, HU-32).
+class _SecurityCard extends StatelessWidget {
+  const _SecurityCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Seguridad y cuenta',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            const _SecurityTile(
+              icon: Icons.lock_outline,
+              label: 'Cambiar contraseña',
+              route: AppRoutes.changePassword,
+            ),
+            const _SecurityTile(
+              icon: Icons.devices_outlined,
+              label: 'Sesiones activas',
+              route: AppRoutes.sessions,
+            ),
+            const _SecurityTile(
+              icon: Icons.favorite_outline,
+              label: 'Mis favoritos',
+              route: AppRoutes.favorites,
+            ),
+            const _SecurityTile(
+              icon: Icons.notifications_none,
+              label: 'Avisos',
+              route: AppRoutes.notifications,
+            ),
+            const _SecurityTile(
+              icon: Icons.delete_outline,
+              label: 'Eliminar mi cuenta',
+              route: AppRoutes.deleteAccount,
+              destructive: true,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SecurityTile extends StatelessWidget {
+  const _SecurityTile({
+    required this.icon,
+    required this.label,
+    required this.route,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String route;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: destructive ? scheme.error : null),
+      title: Text(
+        label,
+        style: destructive ? TextStyle(color: scheme.error) : null,
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push(route),
     );
   }
 }

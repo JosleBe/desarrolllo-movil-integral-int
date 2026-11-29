@@ -13,12 +13,16 @@ class ListingCard extends StatelessWidget {
     required this.listing,
     this.onTap,
     this.footer,
+    this.favoriteToggle,
     super.key,
   });
 
   final Listing listing;
   final VoidCallback? onTap;
   final Widget? footer;
+
+  /// Acción de favoritos (HU-32), opcional para otras listas.
+  final Widget? favoriteToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +54,7 @@ class ListingCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       _AvailabilityBadge(available: listing.available),
+                      ?favoriteToggle,
                     ],
                   ),
                   const SizedBox(height: 8),

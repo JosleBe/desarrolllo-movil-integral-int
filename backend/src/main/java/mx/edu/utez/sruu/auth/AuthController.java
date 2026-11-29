@@ -48,9 +48,21 @@ class AuthController {
 
     @PostMapping("/login")
     LoginResponse login(@Valid @RequestBody AuthRequests.Login body) {
-        final AuthService.Session session = auth.login(body.email(), body.password());
+        final AuthService.Session session = auth.login(body.email(), body.password(), body.device());
         return new LoginResponse(session.accessToken(), session.expiresAt().toString(),
                 UserResponse.of(session.user()));
+    }
+
+    /** HU-28: siempre 202, exista o no la cuenta. */
+    @PostMapping("/password-reset/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void requestPasswordReset(@Valid @RequestBody AuthRequests.PasswordResetRequest body) {
+        auth.requestPasswordReset(body.email());
+    }
+
+    @PostMapping("/password-reset/confirm")
+    void confirmPasswordReset(@Valid @RequestBody AuthRequests.PasswordResetConfirm body) {
+        auth.confirmPasswordReset(body.email(), body.code(), body.newPassword());
     }
 
     @PostMapping("/logout")

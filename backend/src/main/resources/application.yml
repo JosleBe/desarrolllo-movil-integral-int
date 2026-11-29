@@ -46,5 +46,7 @@ sruu:
     # Intentos fallidos permitidos por código antes de exigir uno nuevo.
     max-attempts: 5
   mail-from: ${SRUU_MAIL_FROM:SRUU UTEZ <no-reply@sruu.utez.edu.mx>}
+  password-reset:
+    ttl: 15m
   cors:
     allowed-origin-patterns: ${SRUU_CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}

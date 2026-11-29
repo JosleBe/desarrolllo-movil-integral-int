@@ -1,3 +1,4 @@
+import 'account.dart';
 import 'user.dart';
 
 /// Resultado de un registro exitoso (HU-01 / HU-02).
@@ -67,6 +68,47 @@ abstract interface class AuthRepository {
     required String userId,
     required ManagedPermission permission,
     required bool active,
+  });
+
+  // --- Seguridad y ciclo de vida de la cuenta (HU-28 a HU-31) -----------
+
+  /// Pide un token de recuperación. Siempre responde lo mismo aunque el
+  /// correo no exista (HU-28). En el mock devuelve el token para probar.
+  Future<String> requestPasswordReset({required String email});
+
+  /// Restablece la contraseña con el token recibido por correo (HU-28).
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String newPassword,
+  });
+
+  /// Cambia la contraseña validando la actual (HU-29).
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Sesiones abiertas de la cuenta, con la actual marcada (HU-30).
+  Future<List<ActiveSession>> listSessions();
+
+  /// Cierra una sesión remotamente; si es la actual, cierra también la app.
+  Future<void> revokeSession({required String sessionId});
+
+  /// Elimina o anonimiza la cuenta tras validar la contraseña (HU-31).
+  Future<void> deleteAccount({required String password});
+
+  /// Avisos de la cuenta (por ejemplo, motivo de una moderación, HU-27).
+  Future<List<AppNotification>> listNotifications();
+
+  /// Marca un aviso como leído.
+  Future<void> markNotificationRead({required String notificationId});
+
+  /// Registra un aviso para otro usuario (lo usa la moderación, HU-27).
+  Future<void> notifyUser({
+    required String userId,
+    required String title,
+    required String message,
   });
 }
 

@@ -61,6 +61,8 @@ class Rental {
   /// Responsable que registró la recepción (HU-19).
   final String? receivedBy;
 
+  Set<String> get participantIds => {renterId, ownerId};
+
   bool get isRequested => status == RentalStatus.requested;
   bool get isConfirmed => status == RentalStatus.confirmed;
 

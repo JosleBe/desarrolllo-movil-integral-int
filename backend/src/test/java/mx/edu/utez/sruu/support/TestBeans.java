@@ -20,4 +20,10 @@ public class TestBeans {
     CapturingMailer capturingMailer() {
         return new CapturingMailer();
     }
+
+    @Bean
+    @Primary
+    CapturingAccountMailer capturingAccountMailer() {
+        return new CapturingAccountMailer();
+    }
 }

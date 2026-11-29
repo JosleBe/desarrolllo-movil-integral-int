@@ -2,12 +2,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/change_password_page.dart';
+import '../../features/auth/presentation/delete_account_page.dart';
+import '../../features/auth/presentation/forgot_password_page.dart';
 import '../../features/auth/presentation/login_page.dart';
+import '../../features/auth/presentation/notifications_page.dart';
 import '../../features/auth/presentation/profile_page.dart';
 import '../../features/auth/presentation/register_page.dart';
+import '../../features/auth/presentation/sessions_page.dart';
 import '../../features/auth/presentation/verify_email_page.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
+import '../../features/catalog/presentation/categories_page.dart';
+import '../../features/catalog/presentation/favorites_page.dart';
 import '../../features/catalog/presentation/listing_detail_page.dart';
+import '../../features/chat/domain/chat_conversation.dart';
+import '../../features/chat/presentation/chat_list_page.dart';
+import '../../features/chat/presentation/conversation_page.dart';
 import '../../features/home/presentation/home_shell.dart';
 import 'app_routes.dart';
 
@@ -70,6 +80,48 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '${AppRoutes.listing}/:id',
         builder: (context, state) =>
             ListingDetailPage(listingId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        builder: (context, state) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        builder: (context, state) => const ChangePasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.sessions,
+        builder: (context, state) => const SessionsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.deleteAccount,
+        builder: (context, state) => const DeleteAccountPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => const NotificationsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.favorites,
+        builder: (context, state) => const FavoritesPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.categories,
+        builder: (context, state) => const CategoriesPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.chats,
+        builder: (context, state) => const ChatListPage(),
+      ),
+      GoRoute(
+        path: '${AppRoutes.chats}/:id',
+        builder: (context, state) {
+          final conversation = state.extra;
+          if (conversation is! ChatConversation) {
+            return const ChatListPage();
+          }
+          return ChatConversationPage(conversation: conversation);
+        },
       ),
     ],
   );

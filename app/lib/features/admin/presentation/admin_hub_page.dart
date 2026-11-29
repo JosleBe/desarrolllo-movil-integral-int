@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'audit_log_page.dart';
+import 'categories_management_page.dart';
 import 'incidences_page.dart';
 import 'moderation_page.dart';
 import 'user_management_page.dart';
@@ -38,6 +39,12 @@ class AdminHubPage extends StatelessWidget {
         description: 'Pausar o retirar publicaciones',
         icon: Icons.gavel_outlined,
         page: ModerationPage(),
+      ),
+      const _AdminOption(
+        label: 'Categorías',
+        description: 'Crear, editar y desactivar categorías',
+        icon: Icons.category_outlined,
+        page: CategoriesManagementPage(),
       ),
     ];
 

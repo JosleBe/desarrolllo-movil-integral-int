@@ -3,7 +3,12 @@ enum AuditAction {
   permissionSuspended('Permiso suspendido'),
   permissionReactivated('Permiso reactivado'),
   incidenceResolved('Incidencia resuelta'),
-  listingModerated('Publicación moderada');
+  listingModerated('Publicación moderada'),
+  categoryCreated('Categoría creada'),
+  categoryUpdated('Categoría editada'),
+  categoryDeactivated('Categoría desactivada'),
+  categoryReactivated('Categoría reactivada'),
+  messageReported('Mensaje reportado');
 
   const AuditAction(this.label);
   final String label;

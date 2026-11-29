@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/storage/token_storage.dart';
+import '../domain/account.dart';
 import '../domain/auth_exception.dart';
 import '../domain/auth_repository.dart';
 import '../domain/user.dart';
@@ -137,6 +138,98 @@ class ApiAuthRepository implements AuthRepository {
     return userFromJson(res.data!);
   });
 
+  // --- Seguridad y ciclo de vida de la cuenta (HU-28 a HU-31) ----------
+
+  @override
+  Future<String> requestPasswordReset({required String email}) => _guard(
+    () async {
+      await _dio.post<void>(
+        '/auth/password-reset/request',
+        data: {'email': email.trim().toLowerCase()},
+      );
+      return '';
+    },
+  );
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String newPassword,
+  }) => _guard(
+    () => _dio.post<void>(
+      '/auth/password-reset/confirm',
+      data: {
+        'email': email.trim().toLowerCase(),
+        'code': token.trim(),
+        'newPassword': newPassword,
+      },
+    ),
+  );
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => _guard(
+    () => _dio.patch<void>(
+      '/account/password',
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    ),
+  );
+
+  @override
+  Future<List<ActiveSession>> listSessions() => _guard(() async {
+    final res = await _dio.get<List<dynamic>>('/account/sessions');
+    return res.data!
+        .map((json) => sessionFromJson(json as Map<String, dynamic>))
+        .toList();
+  });
+
+  @override
+  Future<void> revokeSession({required String sessionId}) => _guard(
+    () => _dio.delete<void>('/account/sessions/$sessionId'),
+  );
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    try {
+      await _dio.delete<void>('/account', data: {'password': password});
+    } on DioException catch (e) {
+      throw mapError(e);
+    } finally {
+      await _tokenStorage.clear();
+    }
+  }
+
+  @override
+  Future<List<AppNotification>> listNotifications() => _guard(() async {
+    final res = await _dio.get<List<dynamic>>('/notifications');
+    return res.data!
+        .map((json) => notificationFromJson(json as Map<String, dynamic>))
+        .toList();
+  });
+
+  @override
+  Future<void> markNotificationRead({required String notificationId}) => _guard(
+    () => _dio.post<void>('/notifications/$notificationId/read'),
+  );
+
+  @override
+  Future<void> notifyUser({
+    required String userId,
+    required String title,
+    required String message,
+  }) => _guard(
+    () => _dio.post<void>(
+      '/users/$userId/notifications',
+      data: {'title': title, 'message': message},
+    ),
+  );
+
   // --- Traducción JSON ⇄ dominio --------------------------------------
 
   /// Adapta el `UserResponse` del backend al modelo [User] del dominio.
@@ -159,6 +252,24 @@ class ApiAuthRepository implements AuthRepository {
       ),
     );
   }
+
+  static ActiveSession sessionFromJson(Map<String, dynamic> json) =>
+      ActiveSession(
+        id: json['id'].toString(),
+        device: json['device'] as String? ?? 'Dispositivo',
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        lastAccessAt: DateTime.parse(json['lastAccessAt'] as String),
+        isCurrent: json['current'] as bool? ?? false,
+      );
+
+  static AppNotification notificationFromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: json['id'].toString(),
+        title: json['title'] as String? ?? '',
+        message: json['message'] as String? ?? '',
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        isRead: json['read'] as bool? ?? false,
+      );
 
   /// Traduce un error HTTP del backend a una [AuthException] del dominio.
   ///
@@ -207,6 +318,15 @@ class ApiAuthRepository implements AuthRepository {
         );
       case 'VALIDATION_ERROR':
         return InvalidAuthData(_firstFieldError(body) ?? 'Revisa tus datos');
+      case 'INCORRECT_PASSWORD':
+        return const IncorrectPassword();
+      case 'RESET_TOKEN_INVALID':
+      case 'RESET_TOKEN_EXPIRED':
+        return const InvalidResetToken();
+      case 'ACCOUNT_DELETION_BLOCKED':
+        return const AccountDeletionBlocked();
+      case 'ACCOUNT_DELETED':
+        return const AccountDeleted();
     }
 
     return switch (status) {

@@ -99,4 +99,22 @@ abstract interface class ListingRepository {
     required String listingId,
     required String reason,
   });
+
+  // --- Favoritos y sugerencias (HU-32, HU-35) ---------------------------
+
+  /// Ids de los artículos favoritos del usuario (HU-32).
+  Future<List<String>> listFavoriteIds(String userId);
+
+  /// Marca o desmarca un favorito (HU-32).
+  Future<void> setFavorite({
+    required String userId,
+    required String listingId,
+    required bool favorite,
+  });
+
+  /// Artículos destacados para la pantalla de inicio (HU-35).
+  Future<List<Listing>> featured({int limit = 4});
+
+  /// Artículos de la misma categoría para el detalle (HU-35).
+  Future<List<Listing>> related(String listingId, {int limit = 3});
 }

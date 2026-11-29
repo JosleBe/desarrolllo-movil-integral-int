@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_routes.dart';
+import '../../chat/domain/chat_conversation.dart';
+import '../../chat/presentation/providers/chat_providers.dart';
 import '../domain/rental.dart';
 import '../domain/rental_status.dart';
 import 'providers/rentals_providers.dart';
@@ -80,13 +84,13 @@ class MyRentalsPage extends ConsumerWidget {
   }
 }
 
-class _RentalTile extends StatelessWidget {
+class _RentalTile extends ConsumerWidget {
   const _RentalTile({required this.rental});
 
   final Rental rental;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Card(
       child: ListTile(
         title: Text(rental.listingTitle),
@@ -95,9 +99,29 @@ class _RentalTile extends StatelessWidget {
           '${_date(rental.startDate)} — ${_date(rental.endDate)}',
         ),
         isThreeLine: true,
-        trailing: Chip(label: Text(rental.status.label)),
+        trailing: chatAllowedFor(rental.status)
+            ? IconButton(
+                tooltip: 'Chat con el rentador',
+                icon: const Icon(Icons.chat_bubble_outline),
+                onPressed: () => _openChat(context, ref),
+              )
+            : Chip(label: Text(rental.status.label)),
       ),
     );
+  }
+
+  Future<void> _openChat(BuildContext context, WidgetRef ref) async {
+    try {
+      final chat = await ref.read(chatActionsProvider).open(rental);
+      if (!context.mounted) return;
+      context.push(AppRoutes.chat(chat.id), extra: chat);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo abrir el chat: $e')),
+        );
+      }
+    }
   }
 
   String _date(DateTime d) =>
