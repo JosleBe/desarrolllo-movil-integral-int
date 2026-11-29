@@ -14,6 +14,8 @@ abstract final class AppRoutes {
   static const favorites = '/favorites';
   static const categories = '/categories';
   static const chats = '/chats';
+  static const paymentHistory = '/payment-history';
+  static const sellerEarnings = '/seller-earnings';
 
   /// Ruta de una conversación por id.
   static String chat(String id) => '$chats/$id';
