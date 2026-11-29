@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../rentals/presentation/rent_request_page.dart';
 import '../domain/listing.dart';
 import 'price_format.dart';
 import 'providers/catalog_providers.dart';
+import 'widgets/favorite_button.dart';
 import 'widgets/listing_gallery.dart';
 
 /// Detalle de una publicación (HU-08, HU-09, HU-11).
@@ -21,7 +24,10 @@ class ListingDetailPage extends ConsumerWidget {
     final detail = ref.watch(listingDetailProvider(listingId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detalle')),
+      appBar: AppBar(
+        title: const Text('Detalle'),
+        actions: [FavoriteButton(listingId: listingId)],
+      ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Error: $e')),
@@ -38,14 +44,15 @@ class ListingDetailPage extends ConsumerWidget {
   }
 }
 
-class _DetailBody extends StatelessWidget {
+class _DetailBody extends ConsumerWidget {
   const _DetailBody({required this.listing});
 
   final Listing listing;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final related = ref.watch(relatedListingsProvider(listing.id));
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -95,6 +102,32 @@ class _DetailBody extends StatelessWidget {
           label: Text(
             listing.isRentable ? 'Solicitar renta' : 'No disponible',
           ),
+        ),
+        const SizedBox(height: 32),
+        Text('También te puede interesar', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        related.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => const Text('No pudimos cargar sugerencias.'),
+          data: (items) {
+            if (items.isEmpty) {
+              return const Text('No hay artículos relacionados.');
+            }
+            return Column(
+              children: [
+                for (final item in items)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    title: Text(item.title),
+                    subtitle: Text(item.category.label),
+                    onTap: () => context.push(
+                      AppRoutes.listingDetail(item.id),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
     );

@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../data/mock_category_repository.dart';
 import '../../data/mock_listing_repository.dart';
 import '../../domain/catalog_enums.dart';
 import '../../domain/catalog_filters.dart';
+import '../../domain/category.dart';
+import '../../domain/category_repository.dart';
 import '../../domain/listing.dart';
 import '../../domain/listing_repository.dart';
 
@@ -14,6 +17,21 @@ import '../../domain/listing_repository.dart';
 final listingRepositoryProvider = Provider<ListingRepository>(
   (ref) => MockListingRepository(),
 );
+
+/// Categorías del catálogo y su conteo (HU-34/48).
+final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
+  return MockCategoryRepository(ref.watch(listingRepositoryProvider));
+});
+
+final categoriesProvider = FutureProvider<List<CategoryInfo>>((ref) {
+  return ref.watch(categoryRepositoryProvider).listWithCounts();
+});
+
+final adminCategoriesProvider = FutureProvider<List<CategoryInfo>>((ref) {
+  return ref
+      .watch(categoryRepositoryProvider)
+      .listWithCounts(includeInactive: true);
+});
 
 /// Filtros activos de la búsqueda del catálogo (HU-10).
 final catalogFiltersProvider =
@@ -73,3 +91,54 @@ final myListingsProvider = FutureProvider<List<Listing>>((ref) {
   if (user == null) return Future.value(const []);
   return ref.watch(listingRepositoryProvider).listByOwner(user.id);
 });
+
+/// Ids favoritos del usuario autenticado (HU-32).
+final favoriteIdsProvider = FutureProvider<List<String>>((ref) {
+  final user = ref.watch(authControllerProvider).user;
+  if (user == null) return Future.value(const <String>[]);
+  return ref.watch(listingRepositoryProvider).listFavoriteIds(user.id);
+});
+
+/// Publicaciones favoritas del usuario (HU-32).
+final favoritesProvider = FutureProvider<List<Listing>>((ref) async {
+  final ids = await ref.watch(favoriteIdsProvider.future);
+  final repository = ref.watch(listingRepositoryProvider);
+  final listings = <Listing>[];
+  for (final id in ids) {
+    final listing = await repository.findById(id);
+    if (listing != null) listings.add(listing);
+  }
+  return listings;
+});
+
+/// Destacados del inicio (HU-35).
+final featuredListingsProvider = FutureProvider<List<Listing>>((ref) {
+  return ref.watch(listingRepositoryProvider).featured();
+});
+
+/// Relacionados de una publicación (HU-35).
+final relatedListingsProvider =
+    FutureProvider.family<List<Listing>, String>((ref, id) {
+  return ref.watch(listingRepositoryProvider).related(id);
+});
+
+/// Acciones de favoritos con refresco de providers (HU-32).
+final favoriteActionsProvider = Provider<FavoriteActions>(FavoriteActions.new);
+
+class FavoriteActions {
+  FavoriteActions(this._ref);
+
+  final Ref _ref;
+
+  Future<void> toggle(String listingId, {required bool favorite}) async {
+    final user = _ref.read(authControllerProvider).user;
+    if (user == null) return;
+    await _ref.read(listingRepositoryProvider).setFavorite(
+      userId: user.id,
+      listingId: listingId,
+      favorite: favorite,
+    );
+    _ref.invalidate(favoriteIdsProvider);
+    _ref.invalidate(favoritesProvider);
+  }
+}

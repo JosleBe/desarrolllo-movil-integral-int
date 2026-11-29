@@ -19,6 +19,7 @@ class Listing {
     this.status = ListingStatus.active,
     this.available = true,
     this.hasActiveRentals = false,
+    this.featured = false,
   });
 
   final String id;
@@ -50,6 +51,9 @@ class Listing {
   /// (HU-07, RN-04).
   final bool hasActiveRentals;
 
+  /// Se muestra en la sección de destacados del inicio (HU-35).
+  final bool featured;
+
   bool get isActive => status == ListingStatus.active;
 
   /// Rentable solo si está activa y disponible.
@@ -69,6 +73,7 @@ class Listing {
     ListingStatus? status,
     bool? available,
     bool? hasActiveRentals,
+    bool? featured,
   }) {
     return Listing(
       id: id,
@@ -83,6 +88,7 @@ class Listing {
       status: status ?? this.status,
       available: available ?? this.available,
       hasActiveRentals: hasActiveRentals ?? this.hasActiveRentals,
+      featured: featured ?? this.featured,
     );
   }
 

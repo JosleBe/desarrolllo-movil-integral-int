@@ -15,6 +15,7 @@ class MockListingRepository implements ListingRepository {
   static const _delay = Duration(milliseconds: 350);
 
   final Map<String, Listing> _listings = {};
+  final Map<String, Set<String>> _favorites = {};
   int _idCounter = 0;
 
   void _seed() {
@@ -33,6 +34,7 @@ class MockListingRepository implements ListingRepository {
           PriceOption(period: RentalPeriod.day, amount: 25),
           PriceOption(period: RentalPeriod.week, amount: 120),
         ],
+        featured: true,
       ),
       Listing(
         id: _nextId(),
@@ -68,8 +70,9 @@ class MockListingRepository implements ListingRepository {
         description: 'Multímetro para prácticas de electrónica y circuitos.',
         category: Category.multimeter,
         condition: ItemCondition.good,
-        prices: const [PriceOption(period: RentalPeriod.day, amount: 40)],
-      ),
+          prices: const [PriceOption(period: RentalPeriod.day, amount: 40)],
+          featured: true,
+        ),
       Listing(
         id: _nextId(),
         ownerId: 'u-demo',
@@ -243,5 +246,49 @@ class MockListingRepository implements ListingRepository {
   }) async {
     await Future<void>.delayed(_delay);
     _listings.remove(listingId);
+  }
+
+  // --- Favoritos y sugerencias (HU-32, HU-35) ---------------------------
+
+  @override
+  Future<List<String>> listFavoriteIds(String userId) async {
+    return _favorites[userId]?.toList() ?? const <String>[];
+  }
+
+  @override
+  Future<void> setFavorite({
+    required String userId,
+    required String listingId,
+    required bool favorite,
+  }) async {
+    if (!_listings.containsKey(listingId)) return;
+    final ids = _favorites.putIfAbsent(userId, () => <String>{});
+    if (favorite) {
+      ids.add(listingId);
+    } else {
+      ids.remove(listingId);
+    }
+  }
+
+  @override
+  Future<List<Listing>> featured({int limit = 4}) async {
+    final items = _listings.values.where((l) => l.isActive && l.featured).toList()
+      ..sort((a, b) => a.title.compareTo(b.title));
+    return items.take(limit).toList();
+  }
+
+  @override
+  Future<List<Listing>> related(String listingId, {int limit = 3}) async {
+    final current = _listings[listingId];
+    if (current == null) return const <Listing>[];
+    final candidates = _listings.values
+        .where((l) => l.id != listingId && l.isActive)
+        .toList();
+    final sameCategory = candidates
+        .where((l) => l.category == current.category)
+        .toList();
+    final pool = sameCategory.isEmpty ? candidates : sameCategory;
+    pool.sort((a, b) => a.title.compareTo(b.title));
+    return pool.take(limit).toList();
   }
 }

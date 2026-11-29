@@ -68,8 +68,13 @@ public class UserService {
                 new ApiException(HttpStatus.UNAUTHORIZED, "SESSION_INVALID", "La sesión ya no es válida."));
     }
 
+    @Transactional(readOnly = true)
+    public String displayName(UUID userId) {
+        return users.findById(userId).map(User::getFullName).orElse("Sistema");
+    }
+
     /** Los permisos se validan en el servidor, no solo en la interfaz (HU-05). */
-    private void requireAdmin(UUID userId) {
+    public void requireAdmin(UUID userId) {
         if (!load(userId).isAdmin()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "No tienes permiso para esta acción.");
         }

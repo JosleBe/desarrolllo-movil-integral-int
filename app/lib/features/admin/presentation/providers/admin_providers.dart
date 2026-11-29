@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/domain/auth_repository.dart';
 import '../../../auth/domain/user.dart';
+import '../../../auth/presentation/providers/account_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../catalog/domain/category.dart';
 import '../../../catalog/domain/listing.dart';
 import '../../../catalog/presentation/providers/catalog_providers.dart';
 import '../../../rentals/presentation/providers/rentals_providers.dart';
@@ -175,6 +177,7 @@ class AdminActions {
         .read(listingRepositoryProvider)
         .moderatePause(listingId: listing.id, reason: reason.trim());
     await _recordModeration(listing, reason.trim(), 'Pausada');
+    await _notifyOwner(listing, 'Tu publicación fue pausada', reason.trim());
     _refreshModeration();
   }
 
@@ -188,7 +191,26 @@ class AdminActions {
         .read(listingRepositoryProvider)
         .moderateRemove(listingId: listing.id, reason: reason.trim());
     await _recordModeration(listing, reason.trim(), 'Eliminada');
+    await _notifyOwner(listing, 'Tu publicación fue retirada', reason.trim());
     _refreshModeration();
+  }
+
+  /// HU-27: el Vendedor recibe el motivo de la moderación como aviso.
+  Future<void> _notifyOwner(
+    Listing listing,
+    String title,
+    String reason,
+  ) async {
+    try {
+      await _ref.read(authRepositoryProvider).notifyUser(
+        userId: listing.ownerId,
+        title: title,
+        message: '${listing.title}. Motivo: $reason',
+      );
+      _ref.invalidate(notificationsProvider);
+    } on Exception {
+      // La moderación ya se aplicó: un fallo al notificar no la revierte.
+    }
   }
 
   Future<void> _recordModeration(
@@ -209,6 +231,89 @@ class AdminActions {
         reason: reason,
       ),
     );
+  }
+
+  // --- Categorías (HU-48) ------------------------------------------------
+
+  Future<void> createCategory(CategoryDraft draft) async {
+    final category = await _ref.read(categoryRepositoryProvider).create(draft);
+    await _recordCategoryChange(
+      category: category,
+      action: AuditAction.categoryCreated,
+      from: null,
+      to: 'Activa',
+      reason: null,
+    );
+    _refreshCategories();
+  }
+
+  Future<void> renameCategory(CategoryInfo category, CategoryDraft draft) async {
+    final updated = await _ref
+        .read(categoryRepositoryProvider)
+        .rename(category.id, draft);
+    await _recordCategoryChange(
+      category: updated,
+      action: AuditAction.categoryUpdated,
+      from: category.name,
+      to: updated.name,
+      reason: null,
+    );
+    _refreshCategories();
+  }
+
+  /// Desactiva sin borrar artículos y deja rastro en bitácora (HU-48).
+  Future<void> setCategoryActive({
+    required CategoryInfo category,
+    required bool active,
+    String? reason,
+  }) async {
+    if (!active && (reason == null || reason.trim().isEmpty)) {
+      throw const ReasonRequired();
+    }
+    final updated = await _ref.read(categoryRepositoryProvider).setActive(
+          id: category.id,
+          active: active,
+          reason: reason?.trim(),
+        );
+    await _recordCategoryChange(
+      category: updated,
+      action: active
+          ? AuditAction.categoryReactivated
+          : AuditAction.categoryDeactivated,
+      from: category.active ? 'Activa' : 'Inactiva',
+      to: active ? 'Activa' : 'Inactiva',
+      reason: reason?.trim(),
+    );
+    _refreshCategories();
+  }
+
+  Future<void> _recordCategoryChange({
+    required CategoryInfo category,
+    required AuditAction action,
+    required String? from,
+    required String? to,
+    required String? reason,
+  }) async {
+    final audit = _ref.read(auditRepositoryProvider);
+    await audit.record(
+      AuditEntry(
+        id: audit.generateId(),
+        actor: _adminName,
+        action: action,
+        target: 'Categoría "${category.name}"',
+        timestamp: DateTime.now(),
+        previousState: from,
+        newState: to,
+        reason: reason,
+      ),
+    );
+  }
+
+  void _refreshCategories() {
+    _ref.invalidate(adminCategoriesProvider);
+    _ref.invalidate(categoriesProvider);
+    _ref.invalidate(auditEntriesProvider);
+    _ref.invalidate(catalogResultsProvider);
   }
 
   void _refreshModeration() {
