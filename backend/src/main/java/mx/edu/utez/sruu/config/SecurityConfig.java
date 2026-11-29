@@ -30,9 +30,10 @@ class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST,
-                                "/auth/register", "/auth/verify", "/auth/verify/resend", "/auth/login")
+                                "/auth/register", "/auth/verify", "/auth/verify/resend", "/auth/login",
+                                "/auth/password-reset/request", "/auth/password-reset/confirm")
                         .permitAll()
-                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/error", "/ws-chat/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
                 .build();
