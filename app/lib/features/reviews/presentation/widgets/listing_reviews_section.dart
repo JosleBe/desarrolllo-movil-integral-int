@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/review.dart';
 import '../providers/review_providers.dart';
+import 'review_card.dart';
 import 'review_stars.dart';
 
 class ListingReviewsSection extends ConsumerWidget {
@@ -45,69 +46,10 @@ class ListingReviewsSection extends ConsumerWidget {
             if (items.isEmpty)
               const Text('Aún no hay reseñas para este artículo.')
             else
-              ...items.map((review) => _ReviewCard(review: review)),
+              ...items.map((review) => ReviewCard(review: review)),
           ],
         );
       },
-    );
-  }
-}
-
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
-
-  final Review review;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    review.reviewerName,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                ReviewStars(rating: review.rating.toDouble(), size: 16),
-              ],
-            ),
-            if (review.comment.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(review.comment, style: theme.textTheme.bodyMedium),
-            ],
-            if (review.hasReply) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Respuesta del vendedor',
-                      style: theme.textTheme.labelMedium,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(review.sellerReply!),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

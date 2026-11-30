@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/reputation.dart';
-import '../domain/review.dart';
 import 'providers/reputation_providers.dart';
 import 'providers/review_providers.dart';
+import 'widgets/review_card.dart';
 import 'widgets/review_stars.dart';
 
 class UserProfilePage extends ConsumerWidget {
@@ -49,7 +49,7 @@ class UserProfilePage extends ConsumerWidget {
                 }
                 return Column(
                   children: items
-                      .map((review) => _ReviewTile(review: review))
+                      .map((review) => ReviewCard(review: review))
                       .toList(),
                 );
               },
@@ -180,50 +180,6 @@ class _Metric extends StatelessWidget {
         Text(value, style: theme.textTheme.headlineSmall),
         Text(label, style: theme.textTheme.bodySmall),
       ],
-    );
-  }
-}
-
-class _ReviewTile extends StatelessWidget {
-  const _ReviewTile({required this.review});
-
-  final Review review;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    review.reviewerName,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                ReviewStars(rating: review.rating.toDouble(), size: 16),
-              ],
-            ),
-            if (review.comment.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(review.comment),
-            ],
-            if (review.hasReply) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Respuesta del vendedor: ${review.sellerReply}',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

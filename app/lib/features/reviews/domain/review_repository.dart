@@ -16,7 +16,9 @@ class ReviewNotAllowed extends ReviewException {
 }
 
 class DuplicateReview extends ReviewException {
-  const DuplicateReview() : super('Ya existe una reseña para esta renta');
+  const DuplicateReview([
+    super.message = 'Ya existe una reseña para esta renta',
+  ]);
 }
 
 class InvalidReview extends ReviewException {
@@ -39,6 +41,12 @@ abstract interface class ReviewRepository {
   Future<Review?> findByRental(String rentalId);
 
   Future<Review?> findById(String reviewId);
+
+  Future<Review> reply({
+    required String reviewId,
+    required String sellerId,
+    required String reply,
+  });
 }
 
 bool canReviewRental(Rental rental, String reviewerId) {

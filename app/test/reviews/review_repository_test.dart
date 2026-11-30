@@ -120,6 +120,47 @@ void main() {
       expect(listingReviews.every((r) => r.listingId == 'l-1'), isTrue);
     });
 
+    test('HU-45 el vendedor responde una sola vez bajo la reseña', () async {
+      final updated = await repository.reply(
+        reviewId: 'rev-seed-1',
+        sellerId: 'u-laura',
+        reply: '  Gracias por tu comentario  ',
+      );
+
+      expect(updated.sellerReply, 'Gracias por tu comentario');
+      expect(updated.hasReply, isTrue);
+      expect(
+        () => repository.reply(
+          reviewId: 'rev-seed-1',
+          sellerId: 'u-laura',
+          reply: 'Segunda respuesta',
+        ),
+        throwsA(isA<DuplicateReview>()),
+      );
+    });
+
+    test('HU-45 solo el vendedor de la reseña puede responder', () async {
+      expect(
+        () => repository.reply(
+          reviewId: 'rev-seed-1',
+          sellerId: 'u-pedro',
+          reply: 'No soy el vendedor',
+        ),
+        throwsA(isA<ReviewNotAllowed>()),
+      );
+    });
+
+    test('HU-45 rechaza una respuesta vacía', () async {
+      expect(
+        () => repository.reply(
+          reviewId: 'rev-seed-2',
+          sellerId: 'u-pedro',
+          reply: '   ',
+        ),
+        throwsA(isA<InvalidReview>()),
+      );
+    });
+
     test('calcula promedio y número de reseñas', () {
       final summary = ReviewSummary.fromReviews([
         Review(

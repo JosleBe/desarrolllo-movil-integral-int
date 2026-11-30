@@ -61,4 +61,21 @@ class ReviewActions {
     _ref.invalidate(reviewForRentalProvider(rental.id));
     return review;
   }
+
+  Future<Review> reply({
+    required String reviewId,
+    required String reply,
+  }) async {
+    final user = _ref.read(authControllerProvider).user;
+    if (user == null) {
+      throw const ReviewNotAllowed('Inicia sesión para responder');
+    }
+    final review = await _ref
+        .read(reviewRepositoryProvider)
+        .reply(reviewId: reviewId, sellerId: user.id, reply: reply);
+    _ref.invalidate(listingReviewsProvider(review.listingId));
+    _ref.invalidate(sellerReviewsProvider(review.sellerId));
+    _ref.invalidate(reviewForRentalProvider(review.rentalId));
+    return review;
+  }
 }

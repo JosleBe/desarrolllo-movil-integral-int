@@ -124,4 +124,35 @@ class MockReviewRepository implements ReviewRepository {
     await Future<void>.delayed(const Duration(milliseconds: 150));
     return _reviews[reviewId];
   }
+
+  @override
+  Future<Review> reply({
+    required String reviewId,
+    required String sellerId,
+    required String reply,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final review = _reviews[reviewId];
+    if (review == null) {
+      throw const InvalidReview('No existe esa reseña');
+    }
+    if (review.sellerId != sellerId) {
+      throw const ReviewNotAllowed(
+        'Solo el Vendedor puede responder esta reseña',
+      );
+    }
+    if (review.hasReply) {
+      throw const DuplicateReview('Ya existe una respuesta para esta reseña');
+    }
+    final trimmed = reply.trim();
+    if (trimmed.isEmpty) {
+      throw const InvalidReview('Escribe una respuesta');
+    }
+    final updated = review.copyWith(
+      sellerReply: trimmed,
+      sellerRepliedAt: DateTime.now(),
+    );
+    _reviews[reviewId] = updated;
+    return updated;
+  }
 }
