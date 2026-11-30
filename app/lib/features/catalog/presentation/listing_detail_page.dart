@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../rentals/presentation/rent_request_page.dart';
+import '../../reports/domain/report.dart';
+import '../../reports/presentation/report_dialog.dart';
 import '../../reviews/presentation/user_profile_page.dart';
 import '../../reviews/presentation/widgets/listing_reviews_section.dart';
 import '../domain/listing.dart';
@@ -91,6 +93,20 @@ class _DetailBody extends ConsumerWidget {
               'Publicado por ${listing.ownerName}',
               style: theme.textTheme.bodySmall,
             ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => showReportDialog(
+              context: context,
+              ref: ref,
+              type: ReportType.listing,
+              targetId: listing.id,
+              targetLabel: listing.title,
+            ),
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('Reportar publicación'),
           ),
         ),
         const SizedBox(height: 16),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../reports/domain/report.dart';
+import '../../reports/presentation/report_dialog.dart';
 import '../domain/reputation.dart';
 import 'providers/reputation_providers.dart';
 import 'providers/review_providers.dart';
@@ -20,7 +22,22 @@ class UserProfilePage extends ConsumerWidget {
     final name = displayName ?? 'Usuario';
 
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(
+        title: Text(name),
+        actions: [
+          IconButton(
+            tooltip: 'Reportar cuenta',
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () => showReportDialog(
+              context: context,
+              ref: ref,
+              type: ReportType.account,
+              targetId: userId,
+              targetLabel: name,
+            ),
+          ),
+        ],
+      ),
       body: reputation.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Center(
