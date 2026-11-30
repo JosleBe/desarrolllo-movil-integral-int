@@ -13,8 +13,7 @@ sealed class RentalException implements Exception {
 
 /// El artículo ya está reservado en el lapso solicitado (RN-04, HU-13).
 class DateOverlap extends RentalException {
-  const DateOverlap()
-    : super('El artículo ya está reservado en esas fechas');
+  const DateOverlap() : super('El artículo ya está reservado en esas fechas');
 }
 
 /// El rango de fechas es inválido (fin antes del inicio, etc.).
@@ -86,6 +85,9 @@ abstract interface class RentalRepository {
 
   /// Rentas de los artículos de un vendedor (HU-12).
   Future<List<Rental>> listForSeller(String ownerId);
+
+  /// Todas las rentas del sistema (métricas del Administrador, HU-47).
+  Future<List<Rental>> listAll();
 
   /// Calcula los ingresos agregados del Vendedor por periodo y artículo (HU-37).
   Future<SellerEarnings> getSellerEarnings({

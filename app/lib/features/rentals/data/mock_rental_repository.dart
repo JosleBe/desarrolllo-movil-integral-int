@@ -290,6 +290,13 @@ class MockRentalRepository implements RentalRepository {
   }
 
   @override
+  Future<List<Rental>> listAll() async {
+    await Future<void>.delayed(_delay);
+    return _rentals.values.toList()
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
+  }
+
+  @override
   Future<SellerEarnings> getSellerEarnings({
     required String ownerId,
     EarningsPeriod period = EarningsPeriod.all,
