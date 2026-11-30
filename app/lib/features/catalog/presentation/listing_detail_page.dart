@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../rentals/presentation/rent_request_page.dart';
+import '../../reviews/presentation/widgets/listing_reviews_section.dart';
 import '../domain/listing.dart';
 import 'price_format.dart';
 import 'providers/catalog_providers.dart';
@@ -69,10 +70,14 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 12),
         Text(listing.title, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 4),
-        Text('Publicado por ${listing.ownerName}',
-            style: theme.textTheme.bodySmall),
+        Text(
+          'Publicado por ${listing.ownerName}',
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: 16),
         Text(listing.description, style: theme.textTheme.bodyLarge),
+        const SizedBox(height: 24),
+        ListingReviewsSection(listingId: listing.id),
         const SizedBox(height: 24),
         Text('Precios y periodos', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -99,9 +104,7 @@ class _DetailBody extends ConsumerWidget {
                 )
               : null,
           icon: const Icon(Icons.shopping_cart_outlined),
-          label: Text(
-            listing.isRentable ? 'Solicitar renta' : 'No disponible',
-          ),
+          label: Text(listing.isRentable ? 'Solicitar renta' : 'No disponible'),
         ),
         const SizedBox(height: 32),
         Text('También te puede interesar', style: theme.textTheme.titleMedium),
@@ -121,9 +124,7 @@ class _DetailBody extends ConsumerWidget {
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text(item.title),
                     subtitle: Text(item.category.label),
-                    onTap: () => context.push(
-                      AppRoutes.listingDetail(item.id),
-                    ),
+                    onTap: () => context.push(AppRoutes.listingDetail(item.id)),
                   ),
               ],
             );

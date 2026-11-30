@@ -11,8 +11,8 @@ import '../domain/seller_earnings.dart';
 /// Implementación en memoria de [RentalRepository] para trabajar sin backend.
 class MockRentalRepository implements RentalRepository {
   MockRentalRepository({NotificationService? notificationService})
-      : _notificationService =
-            notificationService ?? const MockNotificationService() {
+    : _notificationService =
+          notificationService ?? const MockNotificationService() {
     _seed();
   }
 
@@ -52,11 +52,7 @@ class MockRentalRepository implements RentalRepository {
       endDate: now.add(const Duration(days: 2)),
       amount: 75,
       status: RentalStatus.onRent,
-      payment: Payment(
-        reference: 'PAY-DEMO-001',
-        amount: 75,
-        paidAt: paidAt1,
-      ),
+      payment: Payment(reference: 'PAY-DEMO-001', amount: 75, paidAt: paidAt1),
     );
     _rentals[r1.id] = r1;
 
@@ -75,11 +71,7 @@ class MockRentalRepository implements RentalRepository {
       endDate: now.add(const Duration(days: 3)),
       amount: 120,
       status: RentalStatus.confirmed,
-      payment: Payment(
-        reference: 'PAY-DEMO-002',
-        amount: 120,
-        paidAt: paidAt2,
-      ),
+      payment: Payment(reference: 'PAY-DEMO-002', amount: 120, paidAt: paidAt2),
     );
     final ticket = _generateTicket(confirmed);
     _rentals[confirmed.id] = confirmed.copyWith(ticket: ticket);
@@ -101,6 +93,28 @@ class MockRentalRepository implements RentalRepository {
       status: RentalStatus.pendingApproval,
     );
     _rentals[pending.id] = pending;
+
+    // 4. Renta finalizada pendiente de reseña (HU-43).
+    final finished = Rental(
+      id: _nextId(),
+      listingId: 'l-1',
+      listingTitle: 'Bata de laboratorio',
+      renterId: 'u-demo',
+      renterName: 'Usuario Demo',
+      ownerId: 'u-laura',
+      ownerName: 'Laura M.',
+      period: RentalPeriod.day,
+      startDate: now.subtract(const Duration(days: 10)),
+      endDate: now.subtract(const Duration(days: 8)),
+      amount: 40,
+      status: RentalStatus.finished,
+      payment: Payment(
+        reference: 'PAY-DEMO-004',
+        amount: 40,
+        paidAt: now.subtract(const Duration(days: 10)),
+      ),
+    );
+    _rentals[finished.id] = finished;
   }
 
   String seedPickupPayload = '';
@@ -168,7 +182,8 @@ class MockRentalRepository implements RentalRepository {
     _rentals[rentalId] = approved;
     await _notificationService.notifyRenterOnStatusChange(
       rental: approved,
-      message: 'Tu solicitud para "${approved.listingTitle}" fue aprobada. Ya puedes realizar el pago.',
+      message:
+          'Tu solicitud para "${approved.listingTitle}" fue aprobada. Ya puedes realizar el pago.',
     );
     return approved;
   }
@@ -193,7 +208,8 @@ class MockRentalRepository implements RentalRepository {
     _rentals[rentalId] = rejected;
     await _notificationService.notifyRenterOnStatusChange(
       rental: rejected,
-      message: 'Tu solicitud para "${rejected.listingTitle}" fue rechazada'
+      message:
+          'Tu solicitud para "${rejected.listingTitle}" fue rechazada'
           '${reason != null && reason.isNotEmpty ? ": $reason" : "."}',
     );
     return rejected;
@@ -300,10 +316,13 @@ class MockRentalRepository implements RentalRepository {
 
     final sellerPaidRentals = _rentals.values.where((r) {
       if (r.ownerId != ownerId || r.payment == null) return false;
-      if (listingId != null && listingId.isNotEmpty && r.listingId != listingId) {
+      if (listingId != null &&
+          listingId.isNotEmpty &&
+          r.listingId != listingId) {
         return false;
       }
-      if (startDateLimit != null && r.payment!.paidAt.isBefore(startDateLimit)) {
+      if (startDateLimit != null &&
+          r.payment!.paidAt.isBefore(startDateLimit)) {
         return false;
       }
       return true;
@@ -335,15 +354,18 @@ class MockRentalRepository implements RentalRepository {
 
     chartPoints.sort((a, b) => a.date.compareTo(b.date));
 
-    final byListingList = byListingMap.values
-        .map((b) => ListingEarnings(
-              listingId: b.listingId,
-              listingTitle: b.listingTitle,
-              totalAmount: b.totalAmount,
-              completedRentalsCount: b.count,
-            ))
-        .toList()
-      ..sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
+    final byListingList =
+        byListingMap.values
+            .map(
+              (b) => ListingEarnings(
+                listingId: b.listingId,
+                listingTitle: b.listingTitle,
+                totalAmount: b.totalAmount,
+                completedRentalsCount: b.count,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
 
     return SellerEarnings(
       ownerId: ownerId,
@@ -458,7 +480,8 @@ class MockRentalRepository implements RentalRepository {
   }
 
   QrTicket _generateTicket(Rental rental) {
-    final token = 'QR-${rental.id}-${_tokenCounter++}-'
+    final token =
+        'QR-${rental.id}-${_tokenCounter++}-'
         '${DateTime.now().microsecondsSinceEpoch}';
     final signature = token.hashCode.toRadixString(16);
     return QrTicket(
