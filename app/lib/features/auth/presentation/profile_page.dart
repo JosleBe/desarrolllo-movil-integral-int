@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/theme_providers.dart';
 import '../../catalog/presentation/my_listings_page.dart';
 import '../../rentals/presentation/my_bookings_page.dart';
 import '../../rentals/presentation/my_rentals_page.dart';
@@ -99,6 +100,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     _MyReputationCard(userId: user.id),
                     const SizedBox(height: 16),
                     _HistoryCard(permissions: user.permissions),
+                    const SizedBox(height: 16),
+                    const _AppearanceCard(),
                     const SizedBox(height: 16),
                     const _SecurityCard(),
                     const SizedBox(height: 16),
@@ -356,6 +359,31 @@ class _HistoryCard extends StatelessWidget {
 }
 
 /// Seguridad y ciclo de vida de la cuenta (HU-29, HU-30, HU-31, HU-32).
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    final isDark =
+        mode == ThemeMode.dark ||
+        (mode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+
+    return Card(
+      child: SwitchListTile(
+        secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode),
+        title: const Text('Tema oscuro'),
+        subtitle: const Text('Se guarda en este dispositivo'),
+        value: isDark,
+        onChanged: (value) => ref
+            .read(themeModeProvider.notifier)
+            .setMode(value ? ThemeMode.dark : ThemeMode.light),
+      ),
+    );
+  }
+}
+
 class _SecurityCard extends StatelessWidget {
   const _SecurityCard();
 
