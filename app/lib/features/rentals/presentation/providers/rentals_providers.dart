@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../data/auth_notification_service.dart';
 import '../../data/mock_rental_repository.dart';
 import '../../domain/earnings_period.dart';
 import '../../domain/rental.dart';
@@ -10,7 +11,11 @@ import '../../domain/seller_earnings.dart';
 
 /// Repositorio de rentas (singleton en memoria).
 final rentalRepositoryProvider = Provider<RentalRepository>(
-  (ref) => MockRentalRepository(),
+  (ref) => MockRentalRepository(
+    notificationService: AuthNotificationService(
+      ref.read(authRepositoryProvider),
+    ),
+  ),
 );
 
 // ---------------------------------------------------------------------------
@@ -49,9 +54,7 @@ final sellerRentalsProvider = FutureProvider<List<Rental>>((ref) async {
   final user = ref.watch(authControllerProvider).user;
   if (user == null) return const [];
   final filter = ref.watch(rentalFilterProvider);
-  final all = await ref.watch(rentalRepositoryProvider).listForSeller(
-        user.id,
-      );
+  final all = await ref.watch(rentalRepositoryProvider).listForSeller(user.id);
   if (filter == null) return all;
   return all.where((r) => r.status == filter).toList();
 });
@@ -59,8 +62,8 @@ final sellerRentalsProvider = FutureProvider<List<Rental>>((ref) async {
 /// Periodo seleccionado en el filtro de ganancias del vendedor (HU-37).
 final sellerEarningsPeriodFilterProvider =
     NotifierProvider<SellerEarningsPeriodController, EarningsPeriod>(
-  SellerEarningsPeriodController.new,
-);
+      SellerEarningsPeriodController.new,
+    );
 
 class SellerEarningsPeriodController extends Notifier<EarningsPeriod> {
   @override
@@ -72,8 +75,8 @@ class SellerEarningsPeriodController extends Notifier<EarningsPeriod> {
 /// Artículo seleccionado en el filtro de ganancias del vendedor (null = todos) (HU-37).
 final sellerEarningsListingFilterProvider =
     NotifierProvider<SellerEarningsListingController, String?>(
-  SellerEarningsListingController.new,
-);
+      SellerEarningsListingController.new,
+    );
 
 class SellerEarningsListingController extends Notifier<String?> {
   @override
@@ -98,7 +101,9 @@ final sellerEarningsProvider = FutureProvider<SellerEarnings>((ref) async {
   final period = ref.watch(sellerEarningsPeriodFilterProvider);
   final listingId = ref.watch(sellerEarningsListingFilterProvider);
 
-  return ref.watch(rentalRepositoryProvider).getSellerEarnings(
+  return ref
+      .watch(rentalRepositoryProvider)
+      .getSellerEarnings(
         ownerId: user.id,
         period: period,
         listingId: listingId,
@@ -106,9 +111,6 @@ final sellerEarningsProvider = FutureProvider<SellerEarnings>((ref) async {
 });
 
 /// Detalle de una renta por id.
-final rentalDetailProvider = FutureProvider.family<Rental?, String>((
-  ref,
-  id,
-) {
+final rentalDetailProvider = FutureProvider.family<Rental?, String>((ref, id) {
   return ref.watch(rentalRepositoryProvider).findById(id);
 });

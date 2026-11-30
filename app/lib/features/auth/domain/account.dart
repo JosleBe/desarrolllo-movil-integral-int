@@ -30,12 +30,25 @@ class ActiveSession {
 }
 
 /// Aviso interno mostrado al usuario (HU-27: motivo de la moderación).
+enum NotificationType {
+  rental('Renta'),
+  account('Cuenta'),
+  moderation('Moderación'),
+  message('Mensaje'),
+  system('Sistema');
+
+  const NotificationType(this.label);
+  final String label;
+}
+
 class AppNotification {
   const AppNotification({
     required this.id,
     required this.title,
     required this.message,
     required this.createdAt,
+    this.type = NotificationType.system,
+    this.rentalId,
     this.isRead = false,
   });
 
@@ -43,6 +56,10 @@ class AppNotification {
   final String title;
   final String message;
   final DateTime createdAt;
+  final NotificationType type;
+
+  /// Renta asociada; el aviso abre su detalle al tocarlo.
+  final String? rentalId;
   final bool isRead;
 
   AppNotification copyWith({bool? isRead}) => AppNotification(
@@ -50,6 +67,8 @@ class AppNotification {
     title: title,
     message: message,
     createdAt: createdAt,
+    type: type,
+    rentalId: rentalId,
     isRead: isRead ?? this.isRead,
   );
 

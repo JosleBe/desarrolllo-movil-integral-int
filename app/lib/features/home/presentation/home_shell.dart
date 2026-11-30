@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../auth/presentation/providers/account_providers.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../admin/presentation/admin_hub_page.dart';
 import '../../catalog/presentation/catalog_page.dart';
@@ -33,6 +34,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final isSeller = user?.permissions.seller ?? false;
     final isRenter = user?.permissions.renter ?? false;
     final isAdmin = user?.permissions.admin ?? false;
+    final unread = ref.watch(unreadNotificationsCountProvider);
 
     // Construye las secciones visibles según permisos.
     final destinations = <_Section>[
@@ -84,6 +86,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       appBar: AppBar(
         title: Text(destinations[safeIndex].label),
         actions: [
+          IconButton(
+            tooltip: 'Avisos',
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text(unread > 9 ? '9+' : '$unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            onPressed: () => context.push(AppRoutes.notifications),
+          ),
           IconButton(
             tooltip: 'Mi perfil',
             icon: const Icon(Icons.person_outline),
