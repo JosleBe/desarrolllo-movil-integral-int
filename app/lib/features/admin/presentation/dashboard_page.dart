@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/async_state_views.dart';
 import '../domain/dashboard_metrics.dart';
 import 'providers/dashboard_providers.dart';
 
@@ -18,8 +19,11 @@ class DashboardPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Dashboard de métricas')),
       body: metrics.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(dashboardMetricsProvider),
+        ),
         data: (value) => ListView(
           padding: const EdgeInsets.all(16),
           children: [

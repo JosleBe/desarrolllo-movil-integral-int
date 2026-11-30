@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/async_state_views.dart';
 import 'providers/account_providers.dart';
 
 /// Avisos de la cuenta (HU-27: motivo de la moderación).
@@ -14,11 +15,17 @@ class NotificationsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Avisos')),
       body: notifications.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(notificationsProvider),
+        ),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(child: Text('No tienes avisos.'));
+            return const AppEmptyView(
+              icon: Icons.notifications_none,
+              message: 'No tienes avisos.',
+            );
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),

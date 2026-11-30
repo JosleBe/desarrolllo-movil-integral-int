@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/widgets/async_state_views.dart';
 import '../../chat/domain/chat_conversation.dart';
 import '../../chat/presentation/providers/chat_providers.dart';
 import '../domain/rental.dart';
@@ -52,9 +53,8 @@ class MyRentalsPage extends ConsumerWidget {
                     child: ChoiceChip(
                       label: Text(status.label),
                       selected: filter == status,
-                      onSelected: (_) => ref
-                          .read(rentalFilterProvider.notifier)
-                          .set(status),
+                      onSelected: (_) =>
+                          ref.read(rentalFilterProvider.notifier).set(status),
                     ),
                   ),
                 ),
@@ -63,13 +63,16 @@ class MyRentalsPage extends ConsumerWidget {
           ),
           Expanded(
             child: rentals.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+              loading: () => const AppLoadingView(),
+              error: (e, _) => AppErrorView(
+                error: e,
+                onRetry: () => ref.invalidate(sellerRentalsProvider),
+              ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const Center(
-                    child: Text('No hay rentas con ese estado'),
+                  return const AppEmptyView(
+                    icon: Icons.receipt_long_outlined,
+                    message: 'No hay rentas con ese estado.',
                   );
                 }
                 return ListView.separated(
@@ -152,7 +155,11 @@ class _SellerRentalTile extends ConsumerWidget {
                   if (isPending) ...[
                     OutlinedButton.icon(
                       onPressed: () => _showRejectDialog(context, ref),
-                      icon: const Icon(Icons.close, color: Colors.red, size: 18),
+                      icon: const Icon(
+                        Icons.close,
+                        color: Colors.red,
+                        size: 18,
+                      ),
                       label: const Text(
                         'Rechazar',
                         style: TextStyle(color: Colors.red),
@@ -180,9 +187,9 @@ class _SellerRentalTile extends ConsumerWidget {
       context.push(AppRoutes.chat(chat.id), extra: chat);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir el chat: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No se pudo abrir el chat: $e')));
       }
     }
   }

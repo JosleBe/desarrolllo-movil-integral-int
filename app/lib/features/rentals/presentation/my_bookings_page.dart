@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/widgets/async_state_views.dart';
 import '../../catalog/presentation/price_format.dart';
 import '../../chat/domain/chat_conversation.dart';
 import '../../chat/presentation/providers/chat_providers.dart';
@@ -25,8 +26,11 @@ class MyBookingsPage extends ConsumerWidget {
 
     return Scaffold(
       body: rentals.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(myRentalsProvider),
+        ),
         data: (items) {
           if (items.isEmpty) {
             return const Center(

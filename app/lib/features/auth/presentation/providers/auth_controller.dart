@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/env.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/session_expiry.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../data/api_auth_repository.dart';
 import '../../data/mock_auth_repository.dart';
@@ -24,14 +25,18 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 /// Controlador de sesión. Orquesta el repositorio y expone [AuthState].
-final authControllerProvider =
-    NotifierProvider<AuthController, AuthState>(AuthController.new);
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
 
 class AuthController extends Notifier<AuthState> {
   AuthRepository get _repository => ref.read(authRepositoryProvider);
 
   @override
   AuthState build() {
+    ref.listen(sessionExpiryProvider, (_, _) {
+      state = const AuthState();
+    });
     // Resuelve la sesión previa (token guardado) al arrancar.
     _loadSession();
     return const AuthState.unknown();

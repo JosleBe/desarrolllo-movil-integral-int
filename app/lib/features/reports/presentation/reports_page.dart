@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/async_state_views.dart';
 import '../domain/report.dart';
 import 'providers/report_providers.dart';
 
@@ -48,18 +49,19 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           ),
           Expanded(
             child: reports.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+              loading: () => const AppLoadingView(),
+              error: (e, _) => AppErrorView(
+                error: e,
+                onRetry: () => ref.invalidate(reportsProvider),
+              ),
               data: (items) {
                 final filtered = _filter == null
                     ? items
                     : items.where((report) => report.type == _filter).toList();
                 if (filtered.isEmpty) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text('No hay reportes con ese filtro.'),
-                    ),
+                  return const AppEmptyView(
+                    icon: Icons.filter_alt_off_outlined,
+                    message: 'No hay reportes con ese filtro.',
                   );
                 }
                 return ListView.separated(

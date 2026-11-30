@@ -112,8 +112,6 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 16),
         Text(listing.description, style: theme.textTheme.bodyLarge),
         const SizedBox(height: 24),
-        ListingReviewsSection(listingId: listing.id),
-        const SizedBox(height: 24),
         Text('Precios y periodos', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         ...listing.prices.map(
@@ -141,6 +139,8 @@ class _DetailBody extends ConsumerWidget {
           icon: const Icon(Icons.shopping_cart_outlined),
           label: Text(listing.isRentable ? 'Solicitar renta' : 'No disponible'),
         ),
+        const SizedBox(height: 24),
+        ListingReviewsSection(listingId: listing.id),
         const SizedBox(height: 32),
         Text('También te puede interesar', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
