@@ -3,6 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/app_theme_scope.dart';
+import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/empty_state_view.dart';
+import '../../reports/domain/report.dart';
+import '../../reports/presentation/report_page.dart';
+import '../../reviews/presentation/review_form_page.dart';
+import '../../reviews/presentation/reviews_page.dart';
+import '../../reviews/domain/review.dart';
+import '../../reviews/domain/review_repository.dart';
 import '../../rentals/presentation/rent_request_page.dart';
 import '../domain/listing.dart';
 import 'price_format.dart';
@@ -23,22 +32,40 @@ class ListingDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(listingDetailProvider(listingId));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Detalle'),
-        actions: [FavoriteButton(listingId: listingId)],
-      ),
-      body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (listing) {
-          if (listing == null) {
-            return const Center(
-              child: Text('La publicación ya no está disponible'),
-            );
-          }
-          return _DetailBody(listing: listing);
-        },
+    return AppThemeScope(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Detalle'),
+          actions: [
+            FavoriteButton(listingId: listingId),
+            IconButton(
+              icon: const Icon(Icons.flag_outlined),
+              tooltip: 'Reportar publicación',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ReportPage(
+                    type: ReportTargetType.publication,
+                    targetId: listingId,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: AsyncStateView<Listing?>(
+          value: detail,
+          onRetry: () => ref.invalidate(listingDetailProvider(listingId)),
+          emptyMessage: 'La publicación ya no está disponible.',
+          builder: (context, listing) {
+            if (listing == null) {
+              return const EmptyStateView(
+                title: 'Publicación no disponible',
+                message: 'Es posible que el vendedor la haya retirado.',
+              );
+            }
+            return _DetailBody(listing: listing);
+          },
+        ),
       ),
     );
   }
@@ -69,8 +96,10 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 12),
         Text(listing.title, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 4),
-        Text('Publicado por ${listing.ownerName}',
-            style: theme.textTheme.bodySmall),
+        Text(
+          'Publicado por ${listing.ownerName}',
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: 16),
         Text(listing.description, style: theme.textTheme.bodyLarge),
         const SizedBox(height: 24),
@@ -89,6 +118,12 @@ class _DetailBody extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 16),
+        _SellerReputation(
+          sellerId: listing.ownerId,
+          sellerName: listing.ownerName,
+        ),
+        _ReviewRentalAction(rentalId: listing.id, sellerId: listing.ownerId),
         const SizedBox(height: 24),
         FilledButton.icon(
           onPressed: listing.isRentable
@@ -99,9 +134,7 @@ class _DetailBody extends ConsumerWidget {
                 )
               : null,
           icon: const Icon(Icons.shopping_cart_outlined),
-          label: Text(
-            listing.isRentable ? 'Solicitar renta' : 'No disponible',
-          ),
+          label: Text(listing.isRentable ? 'Solicitar renta' : 'No disponible'),
         ),
         const SizedBox(height: 32),
         Text('También te puede interesar', style: theme.textTheme.titleMedium),
@@ -121,15 +154,80 @@ class _DetailBody extends ConsumerWidget {
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text(item.title),
                     subtitle: Text(item.category.label),
-                    onTap: () => context.push(
-                      AppRoutes.listingDetail(item.id),
-                    ),
+                    onTap: () => context.push(AppRoutes.listingDetail(item.id)),
                   ),
               ],
             );
           },
         ),
       ],
+    );
+  }
+}
+
+class _SellerReputation extends ConsumerWidget {
+  const _SellerReputation({required this.sellerId, required this.sellerName});
+
+  final String sellerId;
+  final String sellerName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reputation = ref.watch(sellerReputationProvider(sellerId));
+    return AsyncStateView<Reputation>(
+      value: reputation,
+      onRetry: () => ref.invalidate(sellerReputationProvider(sellerId)),
+      builder: (context, data) => Row(
+        children: [
+          const Icon(Icons.star, color: Colors.amber, size: 18),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              data.ratingCount == 0
+                  ? 'Reputación de $sellerName: sin reseñas'
+                  : 'Reputación de $sellerName: '
+                        '${data.average.toStringAsFixed(1)} '
+                        '(${data.ratingCount} reseñas, '
+                        '${data.completedRentals} rentas completadas)',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ReviewsPage(sellerId: sellerId),
+              ),
+            ),
+            child: const Text('Ver reseñas'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewRentalAction extends ConsumerWidget {
+  const _ReviewRentalAction({required this.rentalId, required this.sellerId});
+
+  final String rentalId;
+  final String sellerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final allowed = ref.watch(canReviewRentalProvider(rentalId));
+    if (allowed.value != true) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                ReviewFormPage(rentalId: rentalId, sellerId: sellerId),
+          ),
+        ),
+        icon: const Icon(Icons.rate_review_outlined),
+        label: const Text('Calificar esta renta'),
+      ),
     );
   }
 }

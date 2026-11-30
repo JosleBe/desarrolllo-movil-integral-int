@@ -1,5 +1,8 @@
+import '../../auth/domain/account.dart';
 import '../../catalog/domain/catalog_enums.dart';
+import '../domain/credit_balance.dart';
 import '../domain/earnings_period.dart';
+import '../domain/late_fee.dart';
 import '../domain/notification_service.dart';
 import '../domain/payment.dart';
 import '../domain/qr_ticket.dart';
@@ -32,8 +35,10 @@ class MockRentalRepository implements RentalRepository {
   };
 
   final Map<String, Rental> _rentals = {};
+  final Map<String, CreditBalance> _balances = {};
   int _idCounter = 0;
   int _tokenCounter = 0;
+  int _movementCounter = 0;
 
   void _seed() {
     final now = DateTime.now();
@@ -166,9 +171,10 @@ class MockRentalRepository implements RentalRepository {
     }
     final approved = rental.copyWith(status: RentalStatus.approved);
     _rentals[rentalId] = approved;
-    await _notificationService.notifyRenterOnStatusChange(
+    await _notificationService.notifyStatus(
       rental: approved,
       message: 'Tu solicitud para "${approved.listingTitle}" fue aprobada. Ya puedes realizar el pago.',
+      type: AppNotificationType.approved,
     );
     return approved;
   }
@@ -191,10 +197,11 @@ class MockRentalRepository implements RentalRepository {
       rejectionReason: reason,
     );
     _rentals[rentalId] = rejected;
-    await _notificationService.notifyRenterOnStatusChange(
+    await _notificationService.notifyStatus(
       rental: rejected,
       message: 'Tu solicitud para "${rejected.listingTitle}" fue rechazada'
           '${reason != null && reason.isNotEmpty ? ": $reason" : "."}',
+      type: AppNotificationType.rejected,
     );
     return rejected;
   }
@@ -203,6 +210,7 @@ class MockRentalRepository implements RentalRepository {
   Future<Rental> pay({
     required String rentalId,
     bool forceSuccess = true,
+    double useCredit = 0,
   }) async {
     await Future<void>.delayed(_delay);
     final rental = _rentals[rentalId];
@@ -218,18 +226,36 @@ class MockRentalRepository implements RentalRepository {
       throw const PaymentFailed();
     }
 
+    final requestedCredit = useCredit < 0 ? 0.0 : useCredit;
+    final available = _balances[rental.renterId]?.availableFor(requestedCredit) ?? 0;
+    if (available + 0.005 < requestedCredit) {
+      throw const InsufficientCredit('Saldo insuficiente para este pago');
+    }
+    final applied = requestedCredit > rental.amount ? rental.amount : requestedCredit;
+    if (applied > 0) {
+      _applyDebit(
+        userId: rental.renterId,
+        amount: applied,
+        reason: 'Pago de "${rental.listingTitle}" con saldo',
+        rentalId: rental.id,
+      );
+    }
+
     final payment = Payment(
       reference: 'PAY-${DateTime.now().millisecondsSinceEpoch}',
       amount: rental.amount,
       paidAt: DateTime.now(),
+      creditApplied: applied,
     );
     final ticket = _generateTicket(rental);
     final confirmed = rental.copyWith(
       status: RentalStatus.confirmed,
       payment: payment,
       ticket: ticket,
+      creditApplied: applied,
     );
     _rentals[rentalId] = confirmed;
+    await _notificationService.notifyPayment(rental: confirmed);
     return confirmed;
   }
 
@@ -248,6 +274,60 @@ class MockRentalRepository implements RentalRepository {
     final cancelled = rental.copyWith(status: RentalStatus.cancelled);
     _rentals[rentalId] = cancelled;
     return cancelled;
+  }
+
+  @override
+  Future<Rental> cancelBySeller({
+    required String rentalId,
+    required double creditAmount,
+    String? reason,
+  }) async {
+    await Future<void>.delayed(_delay);
+    final rental = _rentals[rentalId];
+    if (rental == null) {
+      throw const InvalidRentalTransition('La renta no existe');
+    }
+    if (rental.status == RentalStatus.cancelled ||
+        rental.status == RentalStatus.rejected ||
+        rental.status == RentalStatus.finished) {
+      throw const InvalidRentalTransition(
+        'Esta renta ya no puede cancelarse',
+      );
+    }
+    if (rental.payment == null) {
+      throw const InvalidRentalTransition(
+        'Solo se acredita una renta cancelada que ya fue pagada',
+      );
+    }
+    if (creditAmount <= 0) {
+      throw const InvalidRentalTransition('El crédito debe ser mayor a cero');
+    }
+
+    final ticket = rental.ticket;
+    final cancelled = rental.copyWith(
+      status: RentalStatus.cancelled,
+      ticket: ticket?.copyWith(used: true),
+      creditApplied: creditAmount,
+      qrInvalidated: true,
+    );
+    _rentals[rentalId] = cancelled;
+    _applyCredit(
+      userId: rental.renterId,
+      amount: creditAmount,
+      reason: 'Cancelación del vendedor${reason != null && reason.isNotEmpty ? ': $reason' : ''}',
+      rentalId: rental.id,
+    );
+    await _notificationService.notifyCredit(
+      rental: cancelled,
+      amount: creditAmount,
+    );
+    return cancelled;
+  }
+
+  @override
+  Future<CreditBalance> getCreditBalance(String userId) async {
+    await Future<void>.delayed(_delay);
+    return _balances[userId] ?? const CreditBalance();
   }
 
   @override
@@ -417,6 +497,7 @@ class MockRentalRepository implements RentalRepository {
     final updated = rental.copyWith(
       status: RentalStatus.onRent,
       ticket: ticket.copyWith(used: true),
+      qrInvalidated: true,
     );
     _rentals[rentalId] = updated;
     return updated;
@@ -426,6 +507,8 @@ class MockRentalRepository implements RentalRepository {
   Future<Rental> registerReturn({
     required String rentalId,
     required String itemCondition,
+    DateTime? returnedAt,
+    double dailyLateFee = 25,
   }) async {
     await Future<void>.delayed(_delay);
     final rental = _rentals[rentalId];
@@ -437,11 +520,43 @@ class MockRentalRepository implements RentalRepository {
         'La renta debe estar en curso para registrar la devolución',
       );
     }
+
+    final returnDate = returnedAt ?? DateTime.now();
+    final fee = LateFeeCalculator.calculate(
+      dueAt: rental.dueAt,
+      returnedAt: returnDate,
+      dailyFee: dailyLateFee,
+    );
+    final available = _balances[rental.renterId]?.balance ?? 0;
+    final applied = fee > 0 && available > 0
+        ? (available > fee ? fee : available)
+        : 0.0;
+    if (applied > 0) {
+      _applyDebit(
+        userId: rental.renterId,
+        amount: applied,
+        reason: 'Cargo por retraso de "${rental.listingTitle}"',
+        rentalId: rental.id,
+      );
+    }
+
     final updated = rental.copyWith(
       status: RentalStatus.finished,
       itemConditionNote: itemCondition,
+      returnedAt: returnDate,
+      lateFee: fee,
+      creditApplied: applied,
     );
     _rentals[rentalId] = updated;
+    await _notificationService.notifyReturn(rental: updated, lateFee: fee);
+    if (fee > 0) {
+      await _notificationService.notifyStatus(
+        rental: updated,
+        message: 'Tu devolución de "${updated.listingTitle}" generó un cargo '
+            'por retraso de \$${fee.toStringAsFixed(2)}.',
+        type: AppNotificationType.lateFee,
+      );
+    }
     return updated;
   }
 
@@ -455,6 +570,38 @@ class MockRentalRepository implements RentalRepository {
     final updated = rental.copyWith(status: RentalStatus.incident);
     _rentals[rentalId] = updated;
     return updated;
+  }
+
+  void _applyCredit({
+    required String userId,
+    required double amount,
+    required String reason,
+    required String rentalId,
+  }) {
+    final current = _balances[userId] ?? const CreditBalance();
+    _balances[userId] = current.credit(
+      id: 'mov-${_movementCounter++}',
+      amount: amount,
+      reason: reason,
+      createdAt: DateTime.now(),
+      rentalId: rentalId,
+    );
+  }
+
+  void _applyDebit({
+    required String userId,
+    required double amount,
+    required String reason,
+    required String rentalId,
+  }) {
+    final current = _balances[userId] ?? const CreditBalance();
+    _balances[userId] = current.debit(
+      id: 'mov-${_movementCounter++}',
+      amount: amount,
+      reason: reason,
+      createdAt: DateTime.now(),
+      rentalId: rentalId,
+    );
   }
 
   QrTicket _generateTicket(Rental rental) {

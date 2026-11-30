@@ -7,6 +7,7 @@ class Payment {
     required this.reference,
     required this.amount,
     required this.paidAt,
+    this.creditApplied = 0,
   });
 
   /// Folio/referencia del pago.
@@ -16,4 +17,8 @@ class Payment {
   final double amount;
 
   final DateTime paidAt;
+
+  final double creditApplied;
+
+  double get amountPaid => (amount - creditApplied) > 0 ? amount - creditApplied : 0;
 }

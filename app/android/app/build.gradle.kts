@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "mx.edu.utez.sruu"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

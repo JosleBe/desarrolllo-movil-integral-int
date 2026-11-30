@@ -16,6 +16,7 @@ abstract final class AppRoutes {
   static const chats = '/chats';
   static const paymentHistory = '/payment-history';
   static const sellerEarnings = '/seller-earnings';
+  static const rentalDetail = '/rental';
   static const modosDemo = '/modos-demo';
 
   /// Ruta de una conversación por id.
@@ -23,6 +24,9 @@ abstract final class AppRoutes {
 
   /// Ruta de detalle de una publicación por id.
   static String listingDetail(String id) => '$listing/$id';
+
+  /// Ruta de detalle de una renta por id.
+  static String rentalDetailId(String id) => '$rentalDetail/$id';
 
   /// Rutas accesibles sin sesión iniciada.
   static const public = {login, register, verify, forgotPassword, modosDemo};

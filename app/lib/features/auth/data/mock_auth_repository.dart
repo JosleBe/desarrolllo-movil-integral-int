@@ -8,11 +8,7 @@ import '../domain/user_permissions.dart';
 /// Registro interno de una cuenta en el mock (incluye datos que el dominio
 /// no expone, como la contraseña y el token de verificación pendiente).
 class _Account {
-  _Account({
-    required this.user,
-    required this.password,
-    this.pendingToken,
-  });
+  _Account({required this.user, required this.password, this.pendingToken});
 
   User user;
   String password;
@@ -48,6 +44,7 @@ class MockAuthRepository implements AuthRepository {
         reception: true,
         admin: true,
       ),
+      badges: <String>['Miembro UTEZ', 'Vendedor activo'],
     );
     _accounts[demo.email] = _Account(user: demo, password: 'demo1234');
 
@@ -83,8 +80,7 @@ class MockAuthRepository implements AuthRepository {
   int _sessionCounter = 0;
   int _notificationCounter = 0;
 
-  bool _isInstitutional(String email) =>
-      email.toLowerCase().endsWith(_domain);
+  bool _isInstitutional(String email) => email.toLowerCase().endsWith(_domain);
 
   String _normalize(String email) => email.trim().toLowerCase();
 
@@ -156,10 +152,7 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<User> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<User> login({required String email, required String password}) async {
     await Future<void>.delayed(_networkDelay);
     final account = _accounts[_normalize(email)];
 
@@ -375,10 +368,13 @@ class MockAuthRepository implements AuthRepository {
     await Future<void>.delayed(_networkDelay);
     final account = _currentAccount();
     if (account == null) throw const InvalidCredentials();
-    final index = account.notifications.indexWhere((n) => n.id == notificationId);
+    final index = account.notifications.indexWhere(
+      (n) => n.id == notificationId,
+    );
     if (index >= 0) {
-      account.notifications[index] =
-          account.notifications[index].copyWith(isRead: true);
+      account.notifications[index] = account.notifications[index].copyWith(
+        isRead: true,
+      );
     }
   }
 

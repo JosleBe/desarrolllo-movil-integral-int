@@ -5,14 +5,14 @@ import '../../rentals/data/mock_rental_repository.dart';
 import '../../rentals/presentation/providers/rentals_providers.dart';
 import '../domain/qr_validation.dart';
 import 'providers/reception_providers.dart';
+import 'qr_camera_page.dart';
 import 'transaction_page.dart';
 
 /// Escaneo y validación del QR en Recepción (HU-18).
 ///
-/// Para compatibilidad con web, el "escaneo" se hace por entrada manual
-/// del payload (se puede pegar el contenido del QR). La validación de
-/// firma, fase y vigencia es idéntica a la que haría la cámara. Integrar
-/// `mobile_scanner` para capturar con cámara real es una mejora futura.
+/// El escaneo con cámara se hace en [QrCameraPage]; por compatibilidad con
+/// web también se acepta la entrada manual del payload. La validación de
+/// firma, fase y vigencia es idéntica en ambos casos.
 class ScanPage extends ConsumerStatefulWidget {
   const ScanPage({super.key});
 
@@ -35,6 +35,15 @@ class _ScanPageState extends ConsumerState<ScanPage> {
     if (repo is MockRentalRepository) {
       setState(() => _controller.text = repo.seedPickupPayload);
     }
+  }
+
+  Future<void> _scanWithCamera() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute<String>(builder: (_) => const QrCameraPage()),
+    );
+    if (!mounted || code == null || code.isEmpty) return;
+    setState(() => _controller.text = code);
   }
 
   Future<void> _validate() async {
@@ -98,8 +107,7 @@ class _ScanPageState extends ConsumerState<ScanPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'La captura con cámara se habilitará en móvil. Por '
-                    'ahora, pega el contenido del QR.',
+                    'Escanea con la cámara o pega el contenido del QR.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),
@@ -120,6 +128,12 @@ class _ScanPageState extends ConsumerState<ScanPage> {
                     label: const Text('Usar un QR de ejemplo'),
                   ),
                   const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _validating ? null : _scanWithCamera,
+                    icon: const Icon(Icons.camera_alt),
+                    label: const Text('Escanear con cámara'),
+                  ),
+                  const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _validating ? null : _validate,
                     icon: _validating
