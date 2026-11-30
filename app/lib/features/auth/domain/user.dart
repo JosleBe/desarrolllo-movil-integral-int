@@ -12,6 +12,16 @@ enum AccountStatus {
   verified,
 }
 
+enum VouchStatus {
+  none('Sin aval'),
+  pending('Aval en proceso'),
+  endorsed('Avalado');
+
+  const VouchStatus(this.label);
+
+  final String label;
+}
+
 /// Usuario de la comunidad UTEZ (Usuario Base) con sus permisos de cuenta.
 ///
 /// El dominio no conoce JSON ni HTTP: es un modelo puro. La traducción
@@ -24,6 +34,8 @@ class User {
     this.phone,
     this.status = AccountStatus.pendingVerification,
     this.permissions = const UserPermissions(),
+    this.vouchStatus = VouchStatus.none,
+    this.badges = const <String>[],
   });
 
   final String id;
@@ -40,13 +52,21 @@ class User {
 
   final UserPermissions permissions;
 
+  final VouchStatus vouchStatus;
+
+  final List<String> badges;
+
   bool get isVerified => status == AccountStatus.verified;
+
+  bool get isEndorsed => vouchStatus == VouchStatus.endorsed;
 
   User copyWith({
     String? fullName,
     String? phone,
     AccountStatus? status,
     UserPermissions? permissions,
+    VouchStatus? vouchStatus,
+    List<String>? badges,
   }) {
     return User(
       id: id,
@@ -55,6 +75,8 @@ class User {
       phone: phone ?? this.phone,
       status: status ?? this.status,
       permissions: permissions ?? this.permissions,
+      vouchStatus: vouchStatus ?? this.vouchStatus,
+      badges: badges ?? this.badges,
     );
   }
 
@@ -66,14 +88,28 @@ class User {
       other.fullName == fullName &&
       other.phone == phone &&
       other.status == status &&
-      other.permissions == permissions;
+      other.permissions == permissions &&
+      other.vouchStatus == vouchStatus &&
+      _sameBadges(other.badges);
 
   @override
-  int get hashCode =>
-      Object.hash(id, email, fullName, phone, status, permissions);
+  int get hashCode => Object.hash(
+    id,
+    email,
+    fullName,
+    phone,
+    status,
+    permissions,
+    vouchStatus,
+    Object.hashAll(badges),
+  );
 
   @override
   String toString() =>
       'User(id: $id, email: $email, status: $status, '
-      'permissions: $permissions)';
+      'permissions: $permissions, vouchStatus: $vouchStatus)';
+
+  bool _sameBadges(List<String> other) =>
+      badges.length == other.length &&
+      badges.every((badge) => other.contains(badge));
 }

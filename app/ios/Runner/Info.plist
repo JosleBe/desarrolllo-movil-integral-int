@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>SRUU usa la cámara para escanear el código QR del boleto de renta.</string>
+	<string>Usamos la cámara para escanear los códigos QR de entrega y devolución.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

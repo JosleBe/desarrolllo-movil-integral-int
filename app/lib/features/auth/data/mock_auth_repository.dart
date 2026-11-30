@@ -44,6 +44,7 @@ class MockAuthRepository implements AuthRepository {
         reception: true,
         admin: true,
       ),
+      badges: <String>['Miembro UTEZ', 'Vendedor activo'],
     );
     final demoAccount = _Account(user: demo, password: 'demo1234');
     demoAccount.notifications.addAll([

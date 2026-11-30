@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/presentation/providers/auth_controller.dart';
+import '../../reports/domain/report.dart';
+import '../../reports/presentation/report_dialog.dart';
 import '../domain/chat_conversation.dart';
 import '../domain/chat_message.dart';
 import 'providers/chat_providers.dart';
@@ -17,8 +19,7 @@ class ChatConversationPage extends ConsumerStatefulWidget {
       _ChatConversationPageState();
 }
 
-class _ChatConversationPageState
-    extends ConsumerState<ChatConversationPage> {
+class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
   final _controller = TextEditingController();
 
   @override
@@ -61,21 +62,21 @@ class _ChatConversationPageState
             child: history.isLoading && messages.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : messages.isEmpty
-                    ? const Center(child: Text('Aún no hay mensajes'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: messages.length,
-                        itemBuilder: (context, index) {
-                          final message = messages[index];
-                          return _MessageTile(
-                            message: message,
-                            mine: message.isMine(me),
-                            onReport: message.isMine(me)
-                                ? null
-                                : () => _report(message),
-                          );
-                        },
-                      ),
+                ? const Center(child: Text('Aún no hay mensajes'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final message = messages[index];
+                      return _MessageTile(
+                        message: message,
+                        mine: message.isMine(me),
+                        onReport: message.isMine(me)
+                            ? null
+                            : () => _report(message),
+                      );
+                    },
+                  ),
           ),
           if (closed)
             const Padding(
@@ -122,55 +123,21 @@ class _ChatConversationPageState
       await ref.read(chatActionsProvider).send(widget.conversation.id, text);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo enviar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No se pudo enviar: $e')));
       }
     }
   }
 
-  Future<void> _report(ChatMessage message) async {
-    final reasonController = TextEditingController();
-    final confirmed = await showDialog<bool>(
+  Future<void> _report(ChatMessage message) {
+    return showReportDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reportar mensaje'),
-        content: TextField(
-          controller: reasonController,
-          decoration: const InputDecoration(labelText: 'Motivo'),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Enviar a moderación'),
-          ),
-        ],
-      ),
+      ref: ref,
+      type: ReportType.message,
+      targetId: message.id,
+      targetLabel: message.body,
     );
-    if (confirmed != true || reasonController.text.trim().isEmpty) return;
-    try {
-      await ref.read(chatActionsProvider).report(
-            conversationId: widget.conversation.id,
-            messageId: message.id,
-            reason: reasonController.text.trim(),
-          );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Reporte enviado a moderación')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo reportar: $e')),
-        );
-      }
-    }
   }
 }
 
@@ -207,7 +174,9 @@ class _MessageTile extends StatelessWidget {
                     Text(
                       message.body,
                       style: mine
-                          ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
+                          ? TextStyle(
+                              color: theme.colorScheme.onPrimaryContainer,
+                            )
                           : null,
                     ),
                     const SizedBox(height: 2),
@@ -221,7 +190,7 @@ class _MessageTile extends StatelessWidget {
               if (onReport != null)
                 IconButton(
                   icon: const Icon(Icons.flag_outlined, size: 18),
-                  tooltip: 'Reportar',
+                  tooltip: 'Reportar mensaje',
                   onPressed: onReport,
                 ),
             ],

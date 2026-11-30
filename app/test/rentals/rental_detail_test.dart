@@ -10,6 +10,9 @@ void main() {
         child: MaterialApp(home: RentalDetailPage(rentalId: 'r-1')),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
     expect(find.text('Detalle de renta'), findsOneWidget);

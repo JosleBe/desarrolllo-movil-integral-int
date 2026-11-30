@@ -81,9 +81,9 @@ void main() {
     container.invalidate(notificationsProvider);
     final notices = await container.read(notificationsProvider.future);
     final approved = notices.firstWhere(
-      (item) => item.title == 'Actualización de renta',
+      (item) => item.title == 'Solicitud aprobada',
     );
-    expect(approved.type, NotificationType.rental);
+    expect(approved.type, NotificationType.approved);
     expect(approved.rentalId, 'r-2');
   });
 }

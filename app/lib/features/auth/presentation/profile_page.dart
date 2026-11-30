@@ -11,6 +11,8 @@ import '../../rentals/presentation/payment_history_page.dart';
 import '../../rentals/presentation/seller_earnings_page.dart';
 import '../../reviews/presentation/providers/reputation_providers.dart';
 import '../../reviews/presentation/widgets/review_stars.dart';
+import '../data/vouch_repository.dart';
+import '../domain/user.dart';
 import '../domain/user_permissions.dart';
 import 'providers/auth_controller.dart';
 
@@ -98,6 +100,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     _PermissionsCard(permissions: user.permissions),
                     const SizedBox(height: 16),
                     _MyReputationCard(userId: user.id),
+                    const SizedBox(height: 16),
+                    _VouchCard(userId: user.id, badges: user.badges),
                     const SizedBox(height: 16),
                     _HistoryCard(permissions: user.permissions),
                     const SizedBox(height: 16),
@@ -267,6 +271,96 @@ class _MyReputationCard extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VouchCard extends ConsumerWidget {
+  const _VouchCard({required this.userId, required this.badges});
+
+  final String userId;
+  final List<String> badges;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(vouchStatusProvider(userId));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: status.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8),
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (_, _) => const Text('No pudimos cargar tus avales.'),
+          data: (value) {
+            final allBadges = <String>[...badges];
+            if (value == VouchStatus.endorsed &&
+                !allBadges.contains(value.label)) {
+              allBadges.add(value.label);
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Aval e insignias',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      value == VouchStatus.endorsed
+                          ? Icons.verified_outlined
+                          : Icons.hourglass_top_outlined,
+                      color: value == VouchStatus.endorsed
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.outline,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(value.label),
+                  ],
+                ),
+                if (allBadges.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final badge in allBadges)
+                        Chip(
+                          avatar: const Icon(Icons.badge_outlined, size: 16),
+                          label: Text(badge),
+                        ),
+                    ],
+                  ),
+                ],
+                if (value == VouchStatus.none)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        await ref.read(requestVouchProvider)(userId);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text('Solicitud de aval enviada'),
+                            ),
+                          );
+                      },
+                      icon: const Icon(Icons.verified_user_outlined),
+                      label: const Text('Solicitar aval'),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

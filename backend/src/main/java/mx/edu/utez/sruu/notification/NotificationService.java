@@ -51,18 +51,50 @@ public class NotificationService {
     /** Aviso interno generado por una acción del propio usuario. */
     @Transactional
     public AppNotification notifyUser(UUID userId, String title, String message) {
+        return notifyUser(userId, title, message, NotificationType.GENERAL, null, null);
+    }
+
+    @Transactional
+    public AppNotification notifyUser(
+            UUID userId,
+            String title,
+            String message,
+            NotificationType type,
+            String targetType,
+            UUID targetId) {
         final User user = users.findById(userId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "No existe esa cuenta."));
-        return notifications.save(AppNotification.issue(user, title, message, clock.instant()));
+        return notifications.save(AppNotification.issue(
+                user, title, message, type, targetType, targetId, clock.instant()));
     }
 
     /** HU-42/46: los reportes de chat llegan a todos los Administradores. */
     @Transactional
     public int notifyAdmins(String title, String message) {
+        return notifyAdmins(title, message, NotificationType.GENERAL, null, null);
+    }
+
+    @Transactional
+    public int notifyAdmins(
+            String title,
+            String message,
+            NotificationType type,
+            String targetType,
+            UUID targetId) {
         final List<User> admins = users.findAll().stream().filter(User::isAdmin).toList();
-        admins.forEach(admin -> notifications.save(
-                AppNotification.issue(admin, title, message, clock.instant())));
+        admins.forEach(admin -> notifications.save(AppNotification.issue(
+                admin, title, message, type, targetType, targetId, clock.instant())));
         return admins.size();
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadCount(UUID userId) {
+        return notifications.countUnread(userId);
+    }
+
+    @Transactional
+    public int markAllRead(UUID userId) {
+        return notifications.markAllRead(userId, clock.instant());
     }
 
     /** HU-27: el Administrador notifica al Vendedor afectado. */

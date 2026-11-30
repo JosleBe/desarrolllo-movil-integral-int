@@ -8,7 +8,10 @@ public record NotificationResponse(
         String title,
         String message,
         Instant createdAt,
-        boolean read) {
+        boolean read,
+        String type,
+        String targetType,
+        UUID targetId) {
 
     static NotificationResponse of(AppNotification notification) {
         return new NotificationResponse(
@@ -16,6 +19,9 @@ public record NotificationResponse(
                 notification.getTitle(),
                 notification.getMessage(),
                 notification.getCreatedAt(),
-                notification.isRead());
+                notification.isRead(),
+                notification.getType(),
+                notification.getTargetType(),
+                notification.getTargetId());
     }
 }

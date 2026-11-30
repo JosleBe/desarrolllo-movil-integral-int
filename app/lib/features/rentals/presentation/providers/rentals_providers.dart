@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../data/auth_notification_service.dart';
 import '../../data/mock_rental_repository.dart';
+import '../../domain/credit_balance.dart';
 import '../../domain/earnings_period.dart';
 import '../../domain/rental.dart';
 import '../../domain/rental_repository.dart';
@@ -113,4 +114,12 @@ final sellerEarningsProvider = FutureProvider<SellerEarnings>((ref) async {
 /// Detalle de una renta por id.
 final rentalDetailProvider = FutureProvider.family<Rental?, String>((ref, id) {
   return ref.watch(rentalRepositoryProvider).findById(id);
+});
+
+/// Saldo de crédito del usuario autenticado (HU-40).
+final creditBalanceProvider = FutureProvider.family<CreditBalance, String>((
+  ref,
+  userId,
+) {
+  return ref.watch(rentalRepositoryProvider).getCreditBalance(userId);
 });

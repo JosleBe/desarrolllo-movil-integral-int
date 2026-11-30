@@ -101,6 +101,12 @@ class NotificationsPage extends ConsumerWidget {
       NotificationType.moderation => Icons.gavel_outlined,
       NotificationType.message => Icons.chat_bubble_outline,
       NotificationType.system => Icons.notifications_none,
+      NotificationType.approved => Icons.check_circle_outline,
+      NotificationType.rejected => Icons.cancel_outlined,
+      NotificationType.payment => Icons.payments_outlined,
+      NotificationType.returned => Icons.assignment_turned_in_outlined,
+      NotificationType.credit => Icons.account_balance_wallet_outlined,
+      NotificationType.lateFee => Icons.schedule_outlined,
     };
   }
 }

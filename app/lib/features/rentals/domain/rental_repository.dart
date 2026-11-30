@@ -1,4 +1,5 @@
 import '../../catalog/domain/catalog_enums.dart';
+import 'credit_balance.dart';
 import 'earnings_period.dart';
 import 'rental.dart';
 import 'seller_earnings.dart';
@@ -71,10 +72,25 @@ abstract interface class RentalRepository {
   /// [forceSuccess] es false, falla con [PaymentFailed] para probar el
   /// reintento. Con éxito, transiciona PAGADA → CONFIRMADA y genera el
   /// boleto con QR (HU-15).
-  Future<Rental> pay({required String rentalId, bool forceSuccess = true});
+  Future<Rental> pay({
+    required String rentalId,
+    bool forceSuccess = true,
+    double useCredit = 0,
+  });
 
   /// Cancela una renta no pagada (HU-16). Libera la reserva.
   Future<Rental> cancel({required String rentalId});
+
+  /// Cancela una renta pagada desde el Vendedor, acreditando saldo al
+  /// Rentador, registrando el movimiento e invalidando el QR (HU-40).
+  Future<Rental> cancelBySeller({
+    required String rentalId,
+    required double creditAmount,
+    String? reason,
+  });
+
+  /// Saldo de crédito y movimientos de un usuario (HU-40).
+  Future<CreditBalance> getCreditBalance(String userId);
 
   /// Rentas del rentador dado.
   Future<List<Rental>> listForRenter(String renterId);
@@ -124,6 +140,8 @@ abstract interface class RentalRepository {
   Future<Rental> registerReturn({
     required String rentalId,
     required String itemCondition,
+    DateTime? returnedAt,
+    double dailyLateFee = 25,
   });
 
   /// Marca la renta en estado INCIDENCIA al reportarse un problema (HU-22).

@@ -9,17 +9,83 @@ class AuthNotificationService implements NotificationService {
 
   final AuthRepository _authRepository;
 
+  Future<void> _notify({
+    required Rental rental,
+    required String title,
+    required String message,
+    required NotificationType type,
+  }) {
+    return _authRepository.notifyUser(
+      userId: rental.renterId,
+      title: title,
+      message: message,
+      type: type,
+      rentalId: rental.id,
+    );
+  }
+
+  @override
+  Future<void> notifyStatus({
+    required Rental rental,
+    required String message,
+    required NotificationType type,
+  }) {
+    return _notify(
+      rental: rental,
+      title: switch (type) {
+        NotificationType.approved => 'Solicitud aprobada',
+        NotificationType.rejected => 'Solicitud rechazada',
+        _ => 'Actualización de tu renta',
+      },
+      message: message,
+      type: type,
+    );
+  }
+
+  @override
+  Future<void> notifyPayment({required Rental rental}) {
+    return _notify(
+      rental: rental,
+      title: 'Pago confirmado',
+      message: 'Tu pago para "${rental.listingTitle}" fue confirmado.',
+      type: NotificationType.payment,
+    );
+  }
+
+  @override
+  Future<void> notifyReturn({required Rental rental, required double lateFee}) {
+    return _notify(
+      rental: rental,
+      title: 'Devolución registrada',
+      message: lateFee > 0
+          ? 'Se registró un cargo por retraso de \$${lateFee.toStringAsFixed(2)}.'
+          : 'Tu devolución de "${rental.listingTitle}" fue registrada.',
+      type: NotificationType.returned,
+    );
+  }
+
+  @override
+  Future<void> notifyCredit({required Rental rental, required double amount}) {
+    return _notify(
+      rental: rental,
+      title: 'Crédito por cancelación',
+      message:
+          'Se abonaron \$${amount.toStringAsFixed(2)} a tu saldo por la '
+          'cancelación de "${rental.listingTitle}".',
+      type: NotificationType.credit,
+    );
+  }
+
   @override
   Future<void> notifyRenterOnStatusChange({
     required Rental rental,
     required String message,
   }) {
-    return _authRepository.notifyUser(
-      userId: rental.renterId,
+    return _notify(
+      rental: rental,
       title: 'Actualización de renta',
       message: message,
       type: NotificationType.rental,
-      rentalId: rental.id,
     );
   }
 }

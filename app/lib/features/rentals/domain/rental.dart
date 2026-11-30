@@ -27,6 +27,10 @@ class Rental {
     this.itemConditionNote,
     this.receivedBy,
     this.rejectionReason,
+    this.returnedAt,
+    this.lateFee = 0,
+    this.creditApplied = 0,
+    this.qrInvalidated = false,
   });
 
   final String id;
@@ -65,6 +69,19 @@ class Rental {
   /// Motivo de rechazo indicado por el Vendedor si fue rechazada (HU-38).
   final String? rejectionReason;
 
+  final DateTime? returnedAt;
+  final double lateFee;
+  final double creditApplied;
+  final bool qrInvalidated;
+
+  DateTime get dueAt => endDate;
+
+  bool get isReturned => status == RentalStatus.finished;
+
+  bool get hasLateFee => lateFee > 0;
+
+  bool get isQrInvalidated => qrInvalidated || ticket?.used == true;
+
   Set<String> get participantIds => {renterId, ownerId};
 
   bool get isPendingApproval => status == RentalStatus.pendingApproval;
@@ -90,6 +107,10 @@ class Rental {
     String? itemConditionNote,
     String? receivedBy,
     String? rejectionReason,
+    DateTime? returnedAt,
+    double? lateFee,
+    double? creditApplied,
+    bool? qrInvalidated,
   }) {
     return Rental(
       id: id,
@@ -109,6 +130,10 @@ class Rental {
       itemConditionNote: itemConditionNote ?? this.itemConditionNote,
       receivedBy: receivedBy ?? this.receivedBy,
       rejectionReason: rejectionReason ?? this.rejectionReason,
+      returnedAt: returnedAt ?? this.returnedAt,
+      lateFee: lateFee ?? this.lateFee,
+      creditApplied: creditApplied ?? this.creditApplied,
+      qrInvalidated: qrInvalidated ?? this.qrInvalidated,
     );
   }
 }
