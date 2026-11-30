@@ -21,7 +21,9 @@ import '../../features/chat/presentation/conversation_page.dart';
 import '../../features/diagnostico/presentation/panel_modos_page.dart';
 import '../../features/home/presentation/home_shell.dart';
 import '../../features/rentals/presentation/payment_history_page.dart';
+import '../../features/rentals/presentation/rental_detail_page.dart';
 import '../../features/rentals/presentation/seller_earnings_page.dart';
+import '../../features/reviews/presentation/user_profile_page.dart';
 import 'app_routes.dart';
 
 export 'app_routes.dart';
@@ -137,6 +139,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           }
           return ChatConversationPage(conversation: conversation);
         },
+      ),
+      GoRoute(
+        path: '${AppRoutes.rentals}/:id',
+        builder: (context, state) =>
+            RentalDetailPage(rentalId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '${AppRoutes.users}/:id',
+        builder: (context, state) => UserProfilePage(
+          userId: state.pathParameters['id']!,
+          displayName: state.extra as String?,
+        ),
       ),
     ],
   );

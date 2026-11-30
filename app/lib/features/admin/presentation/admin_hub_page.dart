@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../reports/presentation/reports_page.dart';
 import 'audit_log_page.dart';
 import 'categories_management_page.dart';
+import 'dashboard_page.dart';
 import 'incidences_page.dart';
 import 'moderation_page.dart';
 import 'user_management_page.dart';
@@ -16,6 +18,18 @@ class AdminHubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final options = <_AdminOption>[
+      const _AdminOption(
+        label: 'Dashboard de métricas',
+        description: 'Usuarios, rentas, ingresos e incidencias por periodo',
+        icon: Icons.insights_outlined,
+        page: DashboardPage(),
+      ),
+      const _AdminOption(
+        label: 'Reportes',
+        description: 'Cuentas, publicaciones y mensajes reportados',
+        icon: Icons.flag_outlined,
+        page: ReportsPage(),
+      ),
       const _AdminOption(
         label: 'Incidencias',
         description: 'Revisar y resolver reportes',

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/widgets/async_state_views.dart';
 import '../domain/chat_conversation.dart';
 import 'providers/chat_providers.dart';
 
@@ -17,8 +18,11 @@ class ChatListPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Chats')),
       body: conversations.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(chatConversationsProvider),
+        ),
         data: (items) {
           if (items.isEmpty) {
             return const Center(
@@ -46,10 +50,8 @@ class ChatListPage extends ConsumerWidget {
                         ? 'Cerrado'
                         : 'Toca para continuar la conversación',
                   ),
-                  onTap: () => context.push(
-                    AppRoutes.chat(chat.id),
-                    extra: chat,
-                  ),
+                  onTap: () =>
+                      context.push(AppRoutes.chat(chat.id), extra: chat),
                 ),
               );
             },

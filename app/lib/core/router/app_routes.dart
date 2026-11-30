@@ -17,12 +17,20 @@ abstract final class AppRoutes {
   static const paymentHistory = '/payment-history';
   static const sellerEarnings = '/seller-earnings';
   static const modosDemo = '/modos-demo';
+  static const users = '/users';
+  static const rentals = '/rentals';
 
-  /// Ruta de una conversación por id.
+  /// Ruta de una conversaci��n por id.
   static String chat(String id) => '$chats/$id';
 
-  /// Ruta de detalle de una publicación por id.
+  /// Ruta de detalle de una publicaci��n por id.
   static String listingDetail(String id) => '$listing/$id';
+
+  /// Ruta del perfil p��blico de un usuario por id.
+  static String userProfile(String id) => '$users/$id';
+
+  /// Ruta del detalle de una renta por id (HU-52).
+  static String rentalDetail(String id) => '$rentals/$id';
 
   /// Rutas accesibles sin sesión iniciada.
   static const public = {login, register, verify, forgotPassword, modosDemo};

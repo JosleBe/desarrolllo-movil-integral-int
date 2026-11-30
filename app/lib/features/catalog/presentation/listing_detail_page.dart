@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../rentals/presentation/rent_request_page.dart';
+import '../../reports/domain/report.dart';
+import '../../reports/presentation/report_dialog.dart';
+import '../../reviews/presentation/user_profile_page.dart';
+import '../../reviews/presentation/widgets/listing_reviews_section.dart';
 import '../domain/listing.dart';
 import 'price_format.dart';
 import 'providers/catalog_providers.dart';
@@ -69,8 +73,42 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 12),
         Text(listing.title, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 4),
-        Text('Publicado por ${listing.ownerName}',
-            style: theme.textTheme.bodySmall),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => UserProfilePage(
+                  userId: listing.ownerId,
+                  displayName: listing.ownerName,
+                ),
+              ),
+            ),
+            child: Text(
+              'Publicado por ${listing.ownerName}',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => showReportDialog(
+              context: context,
+              ref: ref,
+              type: ReportType.listing,
+              targetId: listing.id,
+              targetLabel: listing.title,
+            ),
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('Reportar publicación'),
+          ),
+        ),
         const SizedBox(height: 16),
         Text(listing.description, style: theme.textTheme.bodyLarge),
         const SizedBox(height: 24),
@@ -99,10 +137,10 @@ class _DetailBody extends ConsumerWidget {
                 )
               : null,
           icon: const Icon(Icons.shopping_cart_outlined),
-          label: Text(
-            listing.isRentable ? 'Solicitar renta' : 'No disponible',
-          ),
+          label: Text(listing.isRentable ? 'Solicitar renta' : 'No disponible'),
         ),
+        const SizedBox(height: 24),
+        ListingReviewsSection(listingId: listing.id),
         const SizedBox(height: 32),
         Text('También te puede interesar', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -121,9 +159,7 @@ class _DetailBody extends ConsumerWidget {
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text(item.title),
                     subtitle: Text(item.category.label),
-                    onTap: () => context.push(
-                      AppRoutes.listingDetail(item.id),
-                    ),
+                    onTap: () => context.push(AppRoutes.listingDetail(item.id)),
                   ),
               ],
             );

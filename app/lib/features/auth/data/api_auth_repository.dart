@@ -141,15 +141,14 @@ class ApiAuthRepository implements AuthRepository {
   // --- Seguridad y ciclo de vida de la cuenta (HU-28 a HU-31) ----------
 
   @override
-  Future<String> requestPasswordReset({required String email}) => _guard(
-    () async {
-      await _dio.post<void>(
-        '/auth/password-reset/request',
-        data: {'email': email.trim().toLowerCase()},
-      );
-      return '';
-    },
-  );
+  Future<String> requestPasswordReset({required String email}) =>
+      _guard(() async {
+        await _dio.post<void>(
+          '/auth/password-reset/request',
+          data: {'email': email.trim().toLowerCase()},
+        );
+        return '';
+      });
 
   @override
   Future<void> resetPassword({
@@ -174,10 +173,7 @@ class ApiAuthRepository implements AuthRepository {
   }) => _guard(
     () => _dio.patch<void>(
       '/account/password',
-      data: {
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-      },
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
     ),
   );
 
@@ -190,9 +186,8 @@ class ApiAuthRepository implements AuthRepository {
   });
 
   @override
-  Future<void> revokeSession({required String sessionId}) => _guard(
-    () => _dio.delete<void>('/account/sessions/$sessionId'),
-  );
+  Future<void> revokeSession({required String sessionId}) =>
+      _guard(() => _dio.delete<void>('/account/sessions/$sessionId'));
 
   @override
   Future<void> deleteAccount({required String password}) async {
@@ -214,19 +209,25 @@ class ApiAuthRepository implements AuthRepository {
   });
 
   @override
-  Future<void> markNotificationRead({required String notificationId}) => _guard(
-    () => _dio.post<void>('/notifications/$notificationId/read'),
-  );
+  Future<void> markNotificationRead({required String notificationId}) =>
+      _guard(() => _dio.post<void>('/notifications/$notificationId/read'));
 
   @override
   Future<void> notifyUser({
     required String userId,
     required String title,
     required String message,
+    NotificationType type = NotificationType.system,
+    String? rentalId,
   }) => _guard(
     () => _dio.post<void>(
       '/users/$userId/notifications',
-      data: {'title': title, 'message': message},
+      data: {
+        'title': title,
+        'message': message,
+        'type': type.name.toUpperCase(),
+        'rentalId': ?rentalId,
+      },
     ),
   );
 
@@ -268,8 +269,20 @@ class ApiAuthRepository implements AuthRepository {
         title: json['title'] as String? ?? '',
         message: json['message'] as String? ?? '',
         createdAt: DateTime.parse(json['createdAt'] as String),
+        type: _notificationType(json['type'] as String?),
+        rentalId: json['rentalId']?.toString(),
         isRead: json['read'] as bool? ?? false,
       );
+
+  static NotificationType _notificationType(String? value) {
+    return switch (value?.toUpperCase()) {
+      'RENTAL' || 'RENTA' => NotificationType.rental,
+      'ACCOUNT' || 'CUENTA' => NotificationType.account,
+      'MODERATION' || 'MODERACION' => NotificationType.moderation,
+      'MESSAGE' || 'MENSAJE' => NotificationType.message,
+      _ => NotificationType.system,
+    };
+  }
 
   /// Traduce un error HTTP del backend a una [AuthException] del dominio.
   ///

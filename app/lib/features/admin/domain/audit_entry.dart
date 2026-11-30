@@ -8,7 +8,11 @@ enum AuditAction {
   categoryUpdated('Categoría editada'),
   categoryDeactivated('Categoría desactivada'),
   categoryReactivated('Categoría reactivada'),
-  messageReported('Mensaje reportado');
+  listingReported('Publicación reportada'),
+  accountReported('Cuenta reportada'),
+  messageReported('Mensaje reportado'),
+  reportResolved('Reporte resuelto'),
+  reportDismissed('Reporte descartado');
 
   const AuditAction(this.label);
   final String label;

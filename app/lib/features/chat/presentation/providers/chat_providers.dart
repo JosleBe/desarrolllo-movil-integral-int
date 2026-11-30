@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/env.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/token_storage.dart';
-import '../../../admin/domain/audit_entry.dart';
-import '../../../admin/presentation/providers/admin_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../rentals/domain/rental.dart';
+import '../../../reports/domain/report.dart';
+import '../../../reports/presentation/providers/report_providers.dart';
 import '../../data/api_chat_repository.dart';
 import '../../data/mock_chat_repository.dart';
 import '../../domain/chat_conversation.dart';
@@ -71,16 +71,17 @@ class ChatActions {
       _ref.read(authControllerProvider).user?.fullName ?? 'Usuario';
 
   Future<ChatConversation> open(Rental rental) async {
-    final conversation = await _ref.read(chatRepositoryProvider).openForRental(
-          userId: _userId,
-          rental: rental,
-        );
+    final conversation = await _ref
+        .read(chatRepositoryProvider)
+        .openForRental(userId: _userId, rental: rental);
     _ref.invalidate(chatConversationsProvider);
     return conversation;
   }
 
   Future<void> send(String conversationId, String body) async {
-    await _ref.read(chatRepositoryProvider).send(
+    await _ref
+        .read(chatRepositoryProvider)
+        .send(
           conversationId: conversationId,
           senderId: _userId,
           senderName: _userName,
@@ -93,27 +94,24 @@ class ChatActions {
     required String conversationId,
     required String messageId,
     required String reason,
-  }  ) async {
+  }) async {
     final trimmed = reason.trim();
-    final report = await _ref.read(chatRepositoryProvider).report(
+    final report = await _ref
+        .read(chatRepositoryProvider)
+        .report(
           conversationId: conversationId,
           messageId: messageId,
           reporterId: _userId,
           reason: trimmed,
         );
-    final audit = _ref.read(auditRepositoryProvider);
-    await audit.record(
-      AuditEntry(
-        id: audit.generateId(),
-        actor: _userName,
-        action: AuditAction.messageReported,
-        target: 'Mensaje $messageId',
-        timestamp: DateTime.now(),
-        newState: 'Pendiente de moderación',
-        reason: trimmed,
-      ),
-    );
-    _ref.invalidate(auditEntriesProvider);
+    await _ref
+        .read(reportActionsProvider)
+        .submit(
+          type: ReportType.message,
+          targetId: messageId,
+          targetLabel: 'Mensaje en la conversación $conversationId',
+          reason: trimmed,
+        );
     return report;
   }
 

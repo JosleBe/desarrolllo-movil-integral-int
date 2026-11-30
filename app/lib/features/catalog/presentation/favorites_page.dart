@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/async_state_views.dart';
 import 'providers/catalog_providers.dart';
 import 'widgets/favorite_button.dart';
 import 'widgets/listing_card.dart';
@@ -18,8 +19,11 @@ class FavoritesPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Mis favoritos')),
       body: favorites.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(favoritesProvider),
+        ),
         data: (items) {
           if (items.isEmpty) {
             return const Center(
