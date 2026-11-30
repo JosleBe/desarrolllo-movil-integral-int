@@ -37,14 +37,37 @@ public class AppNotification {
     @Column(name = "read_at")
     private Instant readAt;
 
+    @Column(nullable = false, length = 40)
+    private String type;
+
+    @Column(name = "target_type", length = 40)
+    private String targetType;
+
+    @Column(name = "target_id")
+    private UUID targetId;
+
     protected AppNotification() {}
 
     public static AppNotification issue(User user, String title, String message, Instant now) {
+        return issue(user, title, message, NotificationType.GENERAL, null, null, now);
+    }
+
+    public static AppNotification issue(
+            User user,
+            String title,
+            String message,
+            NotificationType type,
+            String targetType,
+            UUID targetId,
+            Instant now) {
         final AppNotification notification = new AppNotification();
         notification.id = UUID.randomUUID();
         notification.user = user;
         notification.title = title;
         notification.message = message;
+        notification.type = type == null ? NotificationType.GENERAL.name() : type.name();
+        notification.targetType = targetType;
+        notification.targetId = targetId;
         notification.createdAt = now;
         return notification;
     }
@@ -67,6 +90,18 @@ public class AppNotification {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public String getTargetType() {
+        return targetType;
+    }
+
+    public UUID getTargetId() {
+        return targetId;
     }
 
     public boolean isRead() {

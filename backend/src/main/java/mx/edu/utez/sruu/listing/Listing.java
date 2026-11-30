@@ -62,6 +62,9 @@ public class Listing {
     @Column(name = "moderation_reason", length = 500)
     private String moderationReason;
 
+    @Column(name = "late_fee", nullable = false)
+    private BigDecimal lateFee;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -87,6 +90,7 @@ public class Listing {
         listing.itemCondition = itemCondition;
         listing.status = ListingStatus.ACTIVE;
         listing.featured = featured;
+        listing.lateFee = BigDecimal.ZERO;
         listing.createdAt = now;
         return listing;
     }
@@ -145,6 +149,14 @@ public class Listing {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public BigDecimal getLateFee() {
+        return lateFee == null ? BigDecimal.ZERO : lateFee;
+    }
+
+    public void setLateFee(BigDecimal lateFee) {
+        this.lateFee = lateFee == null ? BigDecimal.ZERO : lateFee;
     }
 
     public void pause(String reason) {

@@ -35,6 +35,17 @@ class NotificationController {
         return service.list(subject(jwt)).stream().map(NotificationResponse::of).toList();
     }
 
+    @GetMapping("/notifications/unread-count")
+    java.util.Map<String, Long> unreadCount(@AuthenticationPrincipal Jwt jwt) {
+        return java.util.Map.of("count", service.unreadCount(subject(jwt)));
+    }
+
+    @PostMapping("/notifications/read-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markAllRead(@AuthenticationPrincipal Jwt jwt) {
+        service.markAllRead(subject(jwt));
+    }
+
     @PostMapping("/notifications/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markRead(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {

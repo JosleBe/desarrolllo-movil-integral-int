@@ -14,7 +14,8 @@ public record ListingResponse(
         BigDecimal minPrice,
         boolean available,
         ListingStatus status,
-        boolean featured) {
+        boolean featured,
+        BigDecimal lateFee) {
 
     static ListingResponse of(Listing listing) {
         return new ListingResponse(
@@ -28,6 +29,7 @@ public record ListingResponse(
                 listing.getMinPrice(),
                 listing.isAvailable(),
                 listing.getStatus(),
-                listing.isFeatured());
+                listing.isFeatured(),
+                listing.getLateFee());
     }
 }

@@ -1,5 +1,6 @@
 package mx.edu.utez.sruu.user;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -65,6 +66,13 @@ public class User {
     @Column(name = "perm_admin", nullable = false)
     private boolean admin;
 
+    @Column(name = "credit_balance", nullable = false)
+    private BigDecimal creditBalance;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "guarantor_status", nullable = false, length = 20)
+    private GuarantorStatus guarantorStatus;
+
     protected User() {}
 
     public static User pending(String email, String fullName, String passwordHash, Instant now) {
@@ -76,6 +84,8 @@ public class User {
         user.status = AccountStatus.PENDIENTE_VERIFICACION;
         user.role = UserRole.NINGUNO;
         user.createdAt = now;
+        user.creditBalance = BigDecimal.ZERO;
+        user.guarantorStatus = GuarantorStatus.NONE;
         return user;
     }
 
@@ -119,6 +129,29 @@ public class User {
         this.seller = seller;
         this.reception = reception;
         this.admin = admin;
+    }
+
+    public void adjustCredit(BigDecimal amount) {
+        if (amount == null || amount.signum() == 0) {
+            return;
+        }
+        final BigDecimal next = currentBalance().add(amount);
+        if (next.signum() < 0) {
+            throw new IllegalArgumentException("Saldo insuficiente.");
+        }
+        this.creditBalance = next;
+    }
+
+    public BigDecimal currentBalance() {
+        return creditBalance == null ? BigDecimal.ZERO : creditBalance;
+    }
+
+    public GuarantorStatus getGuarantorStatus() {
+        return guarantorStatus;
+    }
+
+    public void setGuarantorStatus(GuarantorStatus guarantorStatus) {
+        this.guarantorStatus = guarantorStatus;
     }
 
     /** Solo para datos de demostración. */
@@ -185,5 +218,9 @@ public class User {
 
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    public BigDecimal getCreditBalance() {
+        return currentBalance();
     }
 }
