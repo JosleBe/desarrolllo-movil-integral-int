@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../rentals/presentation/rent_request_page.dart';
+import '../../reviews/presentation/user_profile_page.dart';
 import '../../reviews/presentation/widgets/listing_reviews_section.dart';
 import '../domain/listing.dart';
 import 'price_format.dart';
@@ -70,9 +71,27 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 12),
         Text(listing.title, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 4),
-        Text(
-          'Publicado por ${listing.ownerName}',
-          style: theme.textTheme.bodySmall,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => UserProfilePage(
+                  userId: listing.ownerId,
+                  displayName: listing.ownerName,
+                ),
+              ),
+            ),
+            child: Text(
+              'Publicado por ${listing.ownerName}',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         ),
         const SizedBox(height: 16),
         Text(listing.description, style: theme.textTheme.bodyLarge),

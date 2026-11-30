@@ -8,6 +8,8 @@ import '../../rentals/presentation/my_bookings_page.dart';
 import '../../rentals/presentation/my_rentals_page.dart';
 import '../../rentals/presentation/payment_history_page.dart';
 import '../../rentals/presentation/seller_earnings_page.dart';
+import '../../reviews/presentation/providers/reputation_providers.dart';
+import '../../reviews/presentation/widgets/review_stars.dart';
 import '../domain/user_permissions.dart';
 import 'providers/auth_controller.dart';
 
@@ -73,9 +75,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final user = ref.watch(authControllerProvider).user;
 
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final restricted = user.permissions.isRestricted;
@@ -95,6 +95,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   children: [
                     if (restricted) const _RestrictedBanner(),
                     _PermissionsCard(permissions: user.permissions),
+                    const SizedBox(height: 16),
+                    _MyReputationCard(userId: user.id),
                     const SizedBox(height: 16),
                     _HistoryCard(permissions: user.permissions),
                     const SizedBox(height: 16),
@@ -210,6 +212,64 @@ class _PermissionsCard extends StatelessWidget {
   }
 }
 
+class _MyReputationCard extends ConsumerWidget {
+  const _MyReputationCard({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reputation = ref.watch(userReputationProvider(userId));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: reputation.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8),
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (_, _) => const Text('No pudimos cargar tu reputación.'),
+          data: (value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mi reputación',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              if (value.hasReviews)
+                Row(
+                  children: [
+                    ReviewStars(rating: value.average, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${value.average.toStringAsFixed(1)} de 5',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  'Aún no tienes reseñas.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              const SizedBox(height: 8),
+              Text(
+                '${value.reviewCount} '
+                '${value.reviewCount == 1 ? 'reseña' : 'reseñas'} · '
+                '${value.completedRentals} rentas completadas',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Historial general del usuario (HU-04): accesos a sus rentas y
 /// publicaciones con su estado. Se muestra siempre, incluso con permisos
 /// inactivos, para permitir la consulta en modo solo lectura.
@@ -242,9 +302,7 @@ class _HistoryCard extends StatelessWidget {
               title: const Text('Mis solicitudes de renta'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const MyBookingsPage(),
-                ),
+                MaterialPageRoute<void>(builder: (_) => const MyBookingsPage()),
               ),
             ),
             ListTile(
@@ -253,9 +311,7 @@ class _HistoryCard extends StatelessWidget {
               title: const Text('Solicitudes recibidas'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const MyRentalsPage(),
-                ),
+                MaterialPageRoute<void>(builder: (_) => const MyRentalsPage()),
               ),
             ),
             ListTile(
@@ -289,9 +345,7 @@ class _HistoryCard extends StatelessWidget {
               title: const Text('Mis publicaciones'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const MyListingsPage(),
-                ),
+                MaterialPageRoute<void>(builder: (_) => const MyListingsPage()),
               ),
             ),
           ],
@@ -408,9 +462,7 @@ class _PermissionRow extends StatelessWidget {
           const Spacer(),
           Text(
             active ? 'Activo' : 'Inactivo',
-            style: TextStyle(
-              color: active ? scheme.primary : scheme.outline,
-            ),
+            style: TextStyle(color: active ? scheme.primary : scheme.outline),
           ),
         ],
       ),
