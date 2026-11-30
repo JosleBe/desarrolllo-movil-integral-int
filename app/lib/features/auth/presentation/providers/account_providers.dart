@@ -63,6 +63,15 @@ final markAllNotificationsReadProvider = Provider<Future<void> Function()>((
   return () => ref.read(accountActionsProvider).markAllNotificationsRead();
 });
 
+/// Cantidad de avisos sin leer para la insignia del AppBar (HU-52).
+final unreadNotificationsCountProvider = Provider<int>((ref) {
+  final notifications = ref.watch(notificationsProvider);
+  return notifications.maybeWhen(
+    data: (items) => items.where((item) => !item.isRead).length,
+    orElse: () => 0,
+  );
+});
+
 /// Acciones de seguridad y ciclo de vida de la cuenta.
 final accountActionsProvider = Provider<AccountActions>(AccountActions.new);
 

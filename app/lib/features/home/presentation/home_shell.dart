@@ -1,11 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../auth/domain/account.dart';
 import '../../auth/presentation/providers/account_providers.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../admin/presentation/admin_hub_page.dart';
@@ -28,77 +25,18 @@ class HomeShell extends ConsumerStatefulWidget {
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends ConsumerState<HomeShell>
-    with WidgetsBindingObserver {
-  static const _pollInterval = Duration(seconds: 30);
-
+class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
-  Timer? _pollTimer;
-  int _lastUnread = 0;
-  bool _hasBaseline = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _pollTimer = Timer.periodic(_pollInterval, (_) => _refreshNotifications());
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _refreshNotifications();
-    }
-  }
-
-  void _refreshNotifications() {
-    if (mounted) ref.invalidate(notificationsProvider);
-  }
-
-  void _trackNotifications(List<AppNotification> items) {
-    final unread = items.where((item) => !item.isRead).length;
-    if (_hasBaseline && unread > _lastUnread) {
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      if (messenger != null) {
-        final count = unread - _lastUnread;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              count == 1 ? 'Tienes 1 aviso nuevo' : 'Tienes $count avisos nuevos',
-            ),
-          ),
-        );
-      }
-    }
-    _lastUnread = unread;
-    _hasBaseline = true;
-  }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).user;
-    final unread = ref.watch(unreadNotificationsProvider);
-    final notifications = ref.watch(notificationsProvider);
-    ref.listen(notificationsProvider, (_, next) {
-      final items = next.value;
-      if (items != null) _trackNotifications(items);
-    });
-    final initialNotifications = notifications.value;
-    if (initialNotifications != null && !_hasBaseline) {
-      _trackNotifications(initialNotifications);
-    }
-
     final isSeller = user?.permissions.seller ?? false;
     final isRenter = user?.permissions.renter ?? false;
     final isAdmin = user?.permissions.admin ?? false;
+    final unread = ref.watch(unreadNotificationsCountProvider);
 
+    // Construye las secciones visibles según permisos.
     final destinations = <_Section>[
       const _Section(
         label: 'Catálogo',
@@ -141,6 +79,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
         ),
     ];
 
+    // Evita índice fuera de rango si cambian los permisos.
     final safeIndex = _index.clamp(0, destinations.length - 1);
 
     return Scaffold(
@@ -148,13 +87,12 @@ class _HomeShellState extends ConsumerState<HomeShell>
         title: Text(destinations[safeIndex].label),
         actions: [
           IconButton(
-            tooltip: 'Notificaciones',
-            icon: unread > 0
-                ? Badge(
-                    label: Text('$unread'),
-                    child: const Icon(Icons.notifications_none),
-                  )
-                : const Icon(Icons.notifications_none),
+            tooltip: 'Avisos',
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text(unread > 9 ? '9+' : '$unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
             onPressed: () => context.push(AppRoutes.notifications),
           ),
           IconButton(
@@ -174,6 +112,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
           ? NavigationBar(
               selectedIndex: safeIndex,
               onDestinationSelected: (i) => setState(() => _index = i),
+              // Con muchas secciones, muestra la etiqueta solo en la
+              // seleccionada para que no se encimen en pantallas angostas.
               labelBehavior: destinations.length > 4
                   ? NavigationDestinationLabelBehavior.onlyShowSelected
                   : NavigationDestinationLabelBehavior.alwaysShow,
@@ -203,6 +143,8 @@ class _Section {
   });
 
   final String label;
+
+  /// Etiqueta corta para la barra de navegación (evita que se encimen).
   final String shortLabel;
   final IconData icon;
   final IconData selectedIcon;

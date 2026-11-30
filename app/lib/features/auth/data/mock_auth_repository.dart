@@ -46,7 +46,29 @@ class MockAuthRepository implements AuthRepository {
       ),
       badges: <String>['Miembro UTEZ', 'Vendedor activo'],
     );
-    _accounts[demo.email] = _Account(user: demo, password: 'demo1234');
+    final demoAccount = _Account(user: demo, password: 'demo1234');
+    demoAccount.notifications.addAll([
+      AppNotification(
+        id: 'n-0',
+        type: NotificationType.rental,
+        rentalId: 'r-2',
+        title: 'Solicitud pendiente',
+        message:
+            'Tu solicitud de "Bata de laboratorio" está pendiente de '
+            'aprobación. Te avisaremos cuando cambie de estado.',
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+      ),
+      AppNotification(
+        id: 'n-1',
+        type: NotificationType.account,
+        title: 'Bienvenido a SRUU',
+        message: 'Tu cuenta está verificada y lista para usar.',
+        createdAt: DateTime.now().subtract(const Duration(days: 1)),
+        isRead: true,
+      ),
+    ]);
+    _notificationCounter = 2;
+    _accounts[demo.email] = demoAccount;
 
     // Cuentas de ejemplo para el panel de administración (HU-24/25).
     const laura = User(
@@ -383,6 +405,8 @@ class MockAuthRepository implements AuthRepository {
     required String userId,
     required String title,
     required String message,
+    NotificationType type = NotificationType.system,
+    String? rentalId,
   }) async {
     await Future<void>.delayed(_networkDelay);
     final account = _accounts.values.firstWhere(
@@ -392,6 +416,8 @@ class MockAuthRepository implements AuthRepository {
     account.notifications.add(
       AppNotification(
         id: 'n-${_notificationCounter++}',
+        type: type,
+        rentalId: rentalId,
         title: title,
         message: message,
         createdAt: DateTime.now(),

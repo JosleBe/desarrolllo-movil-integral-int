@@ -3,19 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/theme_controller.dart';
-import '../../../core/widgets/app_theme_scope.dart';
-import '../../../core/widgets/async_state_view.dart';
+import '../../../core/theme/theme_providers.dart';
 import '../../catalog/presentation/my_listings_page.dart';
 import '../../rentals/presentation/my_bookings_page.dart';
 import '../../rentals/presentation/my_rentals_page.dart';
 import '../../rentals/presentation/payment_history_page.dart';
 import '../../rentals/presentation/seller_earnings_page.dart';
-import '../../reports/domain/report.dart';
-import '../../reports/presentation/report_page.dart';
-import '../../reviews/domain/review.dart';
-import '../../reviews/domain/review_repository.dart';
-import '../../reviews/presentation/reviews_page.dart';
+import '../../reviews/presentation/providers/reputation_providers.dart';
+import '../../reviews/presentation/widgets/review_stars.dart';
 import '../data/vouch_repository.dart';
 import '../domain/user.dart';
 import '../domain/user_permissions.dart';
@@ -88,79 +83,77 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     final restricted = user.permissions.isRestricted;
 
-    return AppThemeScope(
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Mi perfil')),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (restricted) const _RestrictedBanner(),
-                      _PermissionsCard(permissions: user.permissions),
-                      const SizedBox(height: 16),
-                      _ReputationCard(userId: user.id),
-                      const SizedBox(height: 16),
-                      _VouchCard(user: user),
-                      const SizedBox(height: 16),
-                      const _ThemeSelector(),
-                      const SizedBox(height: 16),
-                      _HistoryCard(permissions: user.permissions),
-                      const SizedBox(height: 16),
-                      _SecurityCard(userId: user.id),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        initialValue: user.email,
-                        readOnly: true,
-                        enabled: false,
-                        decoration: const InputDecoration(
-                          labelText: 'Correo institucional',
-                          helperText: 'El correo no se puede modificar',
-                        ),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mi perfil')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (restricted) const _RestrictedBanner(),
+                    _PermissionsCard(permissions: user.permissions),
+                    const SizedBox(height: 16),
+                    _MyReputationCard(userId: user.id),
+                    const SizedBox(height: 16),
+                    _VouchCard(userId: user.id, badges: user.badges),
+                    const SizedBox(height: 16),
+                    _HistoryCard(permissions: user.permissions),
+                    const SizedBox(height: 16),
+                    const _AppearanceCard(),
+                    const SizedBox(height: 16),
+                    const _SecurityCard(),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      initialValue: user.email,
+                      readOnly: true,
+                      enabled: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Correo institucional',
+                        helperText: 'El correo no se puede modificar',
                       ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _nameController,
-                        textCapitalization: TextCapitalization.words,
-                        enabled: !_saving && !restricted,
-                        decoration: const InputDecoration(
-                          labelText: 'Nombre completo',
-                        ),
-                        validator: (value) =>
-                            (value == null || value.trim().isEmpty)
-                            ? 'Ingresa tu nombre'
-                            : null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _nameController,
+                      textCapitalization: TextCapitalization.words,
+                      enabled: !_saving && !restricted,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre completo',
                       ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        enabled: !_saving && !restricted,
-                        decoration: const InputDecoration(
-                          labelText: 'Teléfono de contacto',
-                        ),
+                      validator: (value) =>
+                          (value == null || value.trim().isEmpty)
+                          ? 'Ingresa tu nombre'
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      enabled: !_saving && !restricted,
+                      decoration: const InputDecoration(
+                        labelText: 'Teléfono de contacto',
                       ),
-                      const SizedBox(height: 24),
-                      if (!restricted)
-                        FilledButton(
-                          onPressed: _saving ? null : _save,
-                          child: _saving
-                              ? const SizedBox.square(
-                                  dimension: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Guardar cambios'),
-                        ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 24),
+                    if (!restricted)
+                      FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Guardar cambios'),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -220,6 +213,154 @@ class _PermissionsCard extends StatelessWidget {
             _PermissionRow(label: 'Rentador', active: permissions.renter),
             _PermissionRow(label: 'Vendedor', active: permissions.seller),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MyReputationCard extends ConsumerWidget {
+  const _MyReputationCard({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reputation = ref.watch(userReputationProvider(userId));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: reputation.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8),
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (_, _) => const Text('No pudimos cargar tu reputación.'),
+          data: (value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mi reputación',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              if (value.hasReviews)
+                Row(
+                  children: [
+                    ReviewStars(rating: value.average, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${value.average.toStringAsFixed(1)} de 5',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  'Aún no tienes reseñas.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              const SizedBox(height: 8),
+              Text(
+                '${value.reviewCount} '
+                '${value.reviewCount == 1 ? 'reseña' : 'reseñas'} · '
+                '${value.completedRentals} rentas completadas',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VouchCard extends ConsumerWidget {
+  const _VouchCard({required this.userId, required this.badges});
+
+  final String userId;
+  final List<String> badges;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(vouchStatusProvider(userId));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: status.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8),
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (_, _) => const Text('No pudimos cargar tus avales.'),
+          data: (value) {
+            final allBadges = <String>[...badges];
+            if (value == VouchStatus.endorsed &&
+                !allBadges.contains(value.label)) {
+              allBadges.add(value.label);
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Aval e insignias',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      value == VouchStatus.endorsed
+                          ? Icons.verified_outlined
+                          : Icons.hourglass_top_outlined,
+                      color: value == VouchStatus.endorsed
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.outline,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(value.label),
+                  ],
+                ),
+                if (allBadges.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final badge in allBadges)
+                        Chip(
+                          avatar: const Icon(Icons.badge_outlined, size: 16),
+                          label: Text(badge),
+                        ),
+                    ],
+                  ),
+                ],
+                if (value == VouchStatus.none)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        await ref.read(requestVouchProvider)(userId);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text('Solicitud de aval enviada'),
+                            ),
+                          );
+                      },
+                      icon: const Icon(Icons.verified_user_outlined),
+                      label: const Text('Solicitar aval'),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -311,213 +452,34 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
-class _ReputationCard extends ConsumerWidget {
-  const _ReputationCard({required this.userId});
-
-  final String userId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reputation = ref.watch(sellerReputationProvider(userId));
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Reputación', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            AsyncStateView<Reputation>(
-              value: reputation,
-              onRetry: () => ref.invalidate(sellerReputationProvider(userId)),
-              builder: (context, data) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.star, color: Colors.amber),
-                      const SizedBox(width: 8),
-                      Text(
-                        data.ratingCount == 0
-                            ? 'Sin calificaciones'
-                            : 'Promedio ${data.average.toStringAsFixed(1)} '
-                                  'de ${data.ratingCount} reseñas',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Rentas completadas: ${data.completedRentals}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.rate_review_outlined),
-                    title: const Text('Mis reseñas'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ReviewsPage(sellerId: userId),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _VouchCard extends ConsumerWidget {
-  const _VouchCard({required this.user});
-
-  final User user;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(vouchStatusProvider(user.id));
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Aval e insignias',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            AsyncStateView<VouchStatus>(
-              value: status,
-              onRetry: () => ref.invalidate(vouchStatusProvider(user.id)),
-              builder: (context, value) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        value == VouchStatus.endorsed
-                            ? Icons.verified_outlined
-                            : Icons.hourglass_top_outlined,
-                        color: value == VouchStatus.endorsed
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outline,
-                      ),
-                      const SizedBox(width: 8),
-                      Text('Estado: ${value.label}'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final badge in _badges(value))
-                        Chip(
-                          avatar: const Icon(Icons.badge_outlined, size: 16),
-                          label: Text(badge),
-                        ),
-                    ],
-                  ),
-                  if (value == VouchStatus.none)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => _request(context, ref),
-                        icon: const Icon(Icons.verified_user_outlined),
-                        label: const Text('Solicitar aval'),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<String> _badges(VouchStatus status) {
-    final badges = <String>[...user.badges];
-    if (status == VouchStatus.endorsed && !badges.contains(status.label)) {
-      badges.add(status.label);
-    }
-    return badges;
-  }
-
-  Future<void> _request(BuildContext context, WidgetRef ref) async {
-    try {
-      await ref.read(requestVouchProvider)(user.id);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Solicitud de aval enviada')),
-        );
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('No se pudo solicitar el aval')),
-        );
-    }
-  }
-}
-
-class _ThemeSelector extends ConsumerWidget {
-  const _ThemeSelector();
+/// Seguridad y ciclo de vida de la cuenta (HU-29, HU-30, HU-31, HU-32).
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    final isDark =
+        mode == ThemeMode.dark ||
+        (mode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Tema', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Elige claro, oscuro o según el sistema. Se guarda en este dispositivo.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<AppThemeMode>(
-              segments: [
-                for (final option in AppThemeMode.values)
-                  ButtonSegment<AppThemeMode>(
-                    value: option,
-                    label: Text(option.shortLabel),
-                    icon: Icon(switch (option) {
-                      AppThemeMode.system => Icons.brightness_auto,
-                      AppThemeMode.light => Icons.light_mode_outlined,
-                      AppThemeMode.dark => Icons.dark_mode_outlined,
-                    }),
-                  ),
-              ],
-              selected: <AppThemeMode>{mode},
-              onSelectionChanged: (selection) {
-                if (selection.isEmpty) return;
-                ref.read(setThemeModeProvider)(selection.first);
-              },
-            ),
-          ],
-        ),
+      child: SwitchListTile(
+        secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode),
+        title: const Text('Tema oscuro'),
+        subtitle: const Text('Se guarda en este dispositivo'),
+        value: isDark,
+        onChanged: (value) => ref
+            .read(themeModeProvider.notifier)
+            .setMode(value ? ThemeMode.dark : ThemeMode.light),
       ),
     );
   }
 }
 
-/// Seguridad y ciclo de vida de la cuenta (HU-29, HU-30, HU-31, HU-32).
 class _SecurityCard extends StatelessWidget {
-  const _SecurityCard({required this.userId});
-
-  final String userId;
+  const _SecurityCard();
 
   @override
   Widget build(BuildContext context) {
@@ -556,20 +518,6 @@ class _SecurityCard extends StatelessWidget {
               icon: Icons.build_outlined,
               label: 'Panel de modos y ambientes',
               route: AppRoutes.modosDemo,
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Reportar usuario'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ReportPage(
-                    type: ReportTargetType.account,
-                    targetId: userId,
-                  ),
-                ),
-              ),
             ),
             const _SecurityTile(
               icon: Icons.delete_outline,

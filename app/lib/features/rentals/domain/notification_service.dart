@@ -17,31 +17,31 @@ class NotificationRecord {
   final String userId;
   final String title;
   final String message;
-  final AppNotificationType type;
+  final NotificationType type;
   final String targetId;
   final DateTime createdAt;
   final bool isRead;
 
   NotificationRecord copyWith({bool? isRead}) => NotificationRecord(
-        id: id,
-        userId: userId,
-        title: title,
-        message: message,
-        type: type,
-        targetId: targetId,
-        createdAt: createdAt,
-        isRead: isRead ?? this.isRead,
-      );
+    id: id,
+    userId: userId,
+    title: title,
+    message: message,
+    type: type,
+    targetId: targetId,
+    createdAt: createdAt,
+    isRead: isRead ?? this.isRead,
+  );
 
   AppNotification toAppNotification() => AppNotification(
-        id: id,
-        title: title,
-        message: message,
-        createdAt: createdAt,
-        isRead: isRead,
-        type: type,
-        targetId: targetId,
-      );
+    id: id,
+    title: title,
+    message: message,
+    createdAt: createdAt,
+    isRead: isRead,
+    type: type,
+    targetId: targetId,
+  );
 }
 
 class NotificationEventStore {
@@ -74,30 +74,23 @@ class NotificationEventStore {
     }
   }
 
-  List<NotificationRecord> forUser(String userId) => _records
-      .where((item) => item.userId == userId)
-      .toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  List<NotificationRecord> forUser(String userId) =>
+      _records.where((item) => item.userId == userId).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 }
 
 abstract interface class NotificationService {
   Future<void> notifyStatus({
     required Rental rental,
     required String message,
-    required AppNotificationType type,
+    required NotificationType type,
   });
 
   Future<void> notifyPayment({required Rental rental});
 
-  Future<void> notifyReturn({
-    required Rental rental,
-    required double lateFee,
-  });
+  Future<void> notifyReturn({required Rental rental, required double lateFee});
 
-  Future<void> notifyCredit({
-    required Rental rental,
-    required double amount,
-  });
+  Future<void> notifyCredit({required Rental rental, required double amount});
 
   Future<void> notifyRenterOnStatusChange({
     required Rental rental,
@@ -114,7 +107,7 @@ class RecordingNotificationService implements NotificationService {
     required Rental rental,
     required String title,
     required String message,
-    required AppNotificationType type,
+    required NotificationType type,
   }) {
     store?.add(
       NotificationRecord(
@@ -133,13 +126,13 @@ class RecordingNotificationService implements NotificationService {
   Future<void> notifyStatus({
     required Rental rental,
     required String message,
-    required AppNotificationType type,
+    required NotificationType type,
   }) async {
     _emit(
       rental: rental,
       title: switch (type) {
-        AppNotificationType.approved => 'Solicitud aprobada',
-        AppNotificationType.rejected => 'Solicitud rechazada',
+        NotificationType.approved => 'Solicitud aprobada',
+        NotificationType.rejected => 'Solicitud rechazada',
         _ => 'Actualización de tu renta',
       },
       message: message,
@@ -153,7 +146,7 @@ class RecordingNotificationService implements NotificationService {
       rental: rental,
       title: 'Pago confirmado',
       message: 'Tu pago para "${rental.listingTitle}" fue confirmado.',
-      type: AppNotificationType.payment,
+      type: NotificationType.payment,
     );
   }
 
@@ -168,7 +161,7 @@ class RecordingNotificationService implements NotificationService {
       message: lateFee > 0
           ? 'Se registró un cargo por retraso de \$${lateFee.toStringAsFixed(2)}.'
           : 'Tu devolución de "${rental.listingTitle}" fue registrada.',
-      type: AppNotificationType.returned,
+      type: NotificationType.returned,
     );
   }
 
@@ -180,9 +173,10 @@ class RecordingNotificationService implements NotificationService {
     _emit(
       rental: rental,
       title: 'Crédito por cancelación',
-      message: 'Se abonaron \$${amount.toStringAsFixed(2)} a tu saldo por la '
+      message:
+          'Se abonaron \$${amount.toStringAsFixed(2)} a tu saldo por la '
           'cancelación de "${rental.listingTitle}".',
-      type: AppNotificationType.credit,
+      type: NotificationType.credit,
     );
   }
 
@@ -194,7 +188,7 @@ class RecordingNotificationService implements NotificationService {
     await notifyStatus(
       rental: rental,
       message: message,
-      type: AppNotificationType.other,
+      type: NotificationType.system,
     );
   }
 }

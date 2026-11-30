@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/ambiente.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
-import 'core/theme/theme_controller.dart';
+import 'core/theme/theme_providers.dart';
 
 class SruuApp extends ConsumerWidget {
   const SruuApp({super.key});
@@ -19,11 +19,7 @@ class SruuApp extends ConsumerWidget {
       debugShowCheckedModeBanner: Ambiente.mostrarBanner,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: switch (themeMode) {
-        AppThemeMode.system => ThemeMode.system,
-        AppThemeMode.light => ThemeMode.light,
-        AppThemeMode.dark => ThemeMode.dark,
-      },
+      themeMode: themeMode,
       routerConfig: router,
     );
   }

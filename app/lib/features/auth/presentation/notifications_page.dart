@@ -3,138 +3,110 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/widgets/async_state_views.dart';
 import '../domain/account.dart';
 import 'providers/account_providers.dart';
 
-typedef NotificationTapHandler = void Function(
-  BuildContext context,
-  AppNotification notification,
-);
-
-final notificationTapHandlerProvider = Provider<NotificationTapHandler?>((
-  ref,
-) {
-  return null;
-});
-
-class NotificationsPage extends ConsumerStatefulWidget {
+/// Avisos de la cuenta (HU-27, HU-52).
+///
+/// Cada aviso tiene un tipo y, si corresponde, la renta asociada. Al
+/// tocarlo se marca como leído y se abre el detalle de esa renta.
+class NotificationsPage extends ConsumerWidget {
   const NotificationsPage({super.key});
 
   @override
-  ConsumerState<NotificationsPage> createState() => _NotificationsPageState();
-}
-
-class _NotificationsPageState extends ConsumerState<NotificationsPage> {
-  bool _onlyUnread = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final notifications = ref.watch(notificationsProvider);
-    final unread = ref.watch(unreadNotificationsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Avisos'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Center(
-              child: unread > 0
-                  ? Badge(
-                      label: Text('$unread'),
-                      child: const Icon(Icons.notifications_active_outlined),
-                    )
-                  : const Icon(Icons.notifications_none),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
-              children: [
-                FilterChip(
-                  label: const Text('Todos'),
-                  selected: !_onlyUnread,
-                  onSelected: (_) => setState(() => _onlyUnread = false),
-                ),
-                const SizedBox(width: 8),
-                FilterChip(
-                  label: Text('No leídos ($unread)'),
-                  selected: _onlyUnread,
-                  onSelected: (_) => setState(() => _onlyUnread = true),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: notifications.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(child: Text('Error: $error')),
-              data: (items) {
-                final visible = _onlyUnread
-                    ? items.where((item) => !item.isRead).toList()
-                    : items;
-                if (visible.isEmpty) {
-                  return Center(
-                    child: Text(
-                      _onlyUnread
-                          ? 'No tienes avisos sin leer.'
-                          : 'No tienes avisos.',
-                    ),
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: visible.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final item = visible[index];
-                    return Card(
-                      child: ListTile(
-                        leading: Icon(
-                          item.isRead
-                              ? Icons.notifications_none
-                              : Icons.notifications_active,
-                        ),
-                        title: Text(item.title),
-                        subtitle: Text(item.message),
-                        trailing: item.isRead
-                            ? Text(item.type?.label ?? '')
-                            : const Badge(
-                                label: Text('Nuevo'),
-                                child: Icon(Icons.circle, size: 8),
+      appBar: AppBar(title: const Text('Avisos')),
+      body: notifications.when(
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(notificationsProvider),
+        ),
+        data: (items) {
+          if (items.isEmpty) {
+            return const AppEmptyView(
+              icon: Icons.notifications_none,
+              message: 'No tienes avisos.',
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    child: Icon(_iconFor(item.type), size: 20),
+                  ),
+                  title: Text(item.title),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      Text(item.message),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Chip(
+                            label: Text(item.type.label),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          if (!item.isRead)
+                            Text(
+                              'Sin leer',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
                               ),
-                        onTap: () => _open(item),
+                            ),
+                        ],
                       ),
-                    );
+                    ],
+                  ),
+                  trailing: item.rentalId == null
+                      ? null
+                      : const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await ref
+                        .read(accountActionsProvider)
+                        .markNotificationRead(item.id);
+                    if (!context.mounted) return;
+                    final rentalId = item.rentalId;
+                    if (rentalId != null) {
+                      context.push(AppRoutes.rentalDetail(rentalId));
+                    }
                   },
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
 
-  Future<void> _open(AppNotification notification) async {
-    await ref.read(markNotificationReadProvider)(notification.id);
-    if (!mounted) return;
-
-    final handler = ref.read(notificationTapHandlerProvider);
-    if (handler != null) {
-      handler(context, notification);
-      return;
-    }
-
-    final targetId = notification.targetId;
-    if (targetId != null && targetId.isNotEmpty) {
-      context.push(AppRoutes.rentalDetailId(targetId));
-      return;
-    }
-    context.go(AppRoutes.home);
+  IconData _iconFor(NotificationType type) {
+    return switch (type) {
+      NotificationType.rental => Icons.receipt_long_outlined,
+      NotificationType.account => Icons.manage_accounts_outlined,
+      NotificationType.moderation => Icons.gavel_outlined,
+      NotificationType.message => Icons.chat_bubble_outline,
+      NotificationType.system => Icons.notifications_none,
+      NotificationType.approved => Icons.check_circle_outline,
+      NotificationType.rejected => Icons.cancel_outlined,
+      NotificationType.payment => Icons.payments_outlined,
+      NotificationType.returned => Icons.assignment_turned_in_outlined,
+      NotificationType.credit => Icons.account_balance_wallet_outlined,
+      NotificationType.lateFee => Icons.schedule_outlined,
+    };
   }
 }

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/async_state_views.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
+import '../../catalog/presentation/price_format.dart';
 import '../domain/late_fee.dart';
+import '../domain/rental.dart';
 import '../domain/rental_status.dart';
 import 'providers/rental_actions.dart';
 import 'providers/rentals_providers.dart';
+import 'ticket_page.dart';
 
+/// Detalle de una renta abierta desde un aviso (HU-39, HU-40, HU-52).
 class RentalDetailPage extends ConsumerStatefulWidget {
   const RentalDetailPage({required this.rentalId, super.key});
 
@@ -18,10 +23,6 @@ class RentalDetailPage extends ConsumerStatefulWidget {
 
 class _RentalDetailPageState extends ConsumerState<RentalDetailPage> {
   bool _busy = false;
-
-  String _formatDate(DateTime date) => date.toLocal().toString().split('.').first;
-
-  String _money(double value) => '\$${value.toStringAsFixed(2)}';
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
@@ -39,113 +40,189 @@ class _RentalDetailPageState extends ConsumerState<RentalDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final detail = ref.watch(rentalDetailProvider(widget.rentalId));
+    final rental = ref.watch(rentalDetailProvider(widget.rentalId));
     final userId = ref.watch(authControllerProvider).user?.id;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detalle de renta')),
-      body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Error: $error')),
-        data: (rental) {
-          if (rental == null) {
-            return const Center(child: Text('No se encontró la renta.'));
-          }
+      body: AsyncContentView<Rental?>(
+        value: rental,
+        onRetry: () => ref.invalidate(rentalDetailProvider(widget.rentalId)),
+        isEmpty: (value) => value == null,
+        emptyTitle: 'Renta no encontrada',
+        emptyMessage: 'Esta renta ya no está disponible.',
+        emptyIcon: Icons.receipt_long_outlined,
+        builder: (value) {
+          final data = value!;
           final balanceValue = ref.watch(
-            creditBalanceProvider(userId ?? rental.renterId),
+            creditBalanceProvider(userId ?? data.renterId),
           );
-          final lateFee = rental.returnedAt != null
-              ? rental.lateFee
+          final lateFee = data.returnedAt != null
+              ? data.lateFee
               : LateFeeCalculator.calculate(
-                  dueAt: rental.dueAt,
+                  dueAt: data.dueAt,
                   returnedAt: DateTime.now(),
                   dailyFee: 25,
                 );
-          final applied = rental.creditApplied +
-              (rental.payment?.creditApplied ?? 0);
+          final applied =
+              data.creditApplied + (data.payment?.creditApplied ?? 0);
           final balance = balanceValue.value?.balance ?? 0;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  rental.listingTitle,
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Estado: ${rental.status.label}'),
-                        const SizedBox(height: 8),
-                        Text('Vence: ${_formatDate(rental.dueAt)}'),
-                        const SizedBox(height: 8),
-                        Text('Cargo por retraso: ${_money(lateFee)}'),
-                        const SizedBox(height: 8),
-                        Text('Crédito aplicado: ${_money(applied)}'),
-                        const SizedBox(height: 8),
-                        Text(
-                          'QR invalidado: ${rental.isQrInvalidated ? 'Sí' : 'No'}',
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              data.listingTitle,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                          Chip(label: Text(data.status.label)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _InfoRow(label: 'Periodo', value: data.period.label),
+                      _InfoRow(
+                        label: 'Fecha de inicio',
+                        value: _date(data.startDate),
+                      ),
+                      _InfoRow(
+                        label: 'Fecha de fin',
+                        value: _date(data.endDate),
+                      ),
+                      _InfoRow(label: 'Vence', value: _date(data.dueAt)),
+                      _InfoRow(
+                        label: 'Monto',
+                        value: PriceFormat.money(data.amount),
+                      ),
+                      _InfoRow(
+                        label: 'Cargo por retraso',
+                        value: PriceFormat.money(lateFee),
+                      ),
+                      _InfoRow(
+                        label: 'Crédito aplicado',
+                        value: PriceFormat.money(applied),
+                      ),
+                      _InfoRow(
+                        label: 'Saldo disponible',
+                        value: PriceFormat.money(balance),
+                      ),
+                      _InfoRow(
+                        label: 'QR invalidado',
+                        value: data.isQrInvalidated ? 'Sí' : 'No',
+                      ),
+                      _InfoRow(label: 'Rentador', value: data.renterName),
+                      _InfoRow(label: 'Vendedor', value: data.ownerName),
+                      if (data.payment != null)
+                        _InfoRow(
+                          label: 'Referencia de pago',
+                          value: data.payment!.reference,
                         ),
-                        const SizedBox(height: 8),
-                        Text('Saldo disponible: ${_money(balance)}'),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
+              ),
+              if (data.ticket != null) ...[
                 const SizedBox(height: 16),
-                if (rental.canPay) ...[
-                  FilledButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                            await ref
-                                .read(rentalActionsProvider)
-                                .pay(rental.id);
-                          }),
-                    child: const Text('Pagar renta'),
-                  ),
-                  if (balance > 0) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(() async {
-                              final useCredit = balance < rental.amount
-                                  ? balance
-                                  : rental.amount;
-                              await ref
-                                  .read(rentalActionsProvider)
-                                  .payWithCredit(rental.id, useCredit);
-                            }),
-                      child: Text('Pagar con saldo (${_money(balance)})'),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TicketPage(rentalId: data.id),
                     ),
-                  ],
-                ],
-                if (rental.status == RentalStatus.onRent) ...[
+                  ),
+                  icon: const Icon(Icons.qr_code),
+                  label: const Text('Ver boleto QR'),
+                ),
+              ],
+              if (data.canPay) ...[
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                          await ref.read(rentalActionsProvider).pay(data.id);
+                        }),
+                  child: const Text('Pagar renta'),
+                ),
+                if (balance > 0) ...[
                   const SizedBox(height: 8),
-                  FilledButton.icon(
+                  OutlinedButton(
                     onPressed: _busy
                         ? null
                         : () => _run(() async {
+                            final useCredit = balance < data.amount
+                                ? balance
+                                : data.amount;
                             await ref
                                 .read(rentalActionsProvider)
-                                .registerReturn(rental.id);
+                                .payWithCredit(data.id, useCredit);
                           }),
-                    icon: const Icon(Icons.assignment_return),
-                    label: const Text('Registrar devolución'),
+                    child: Text(
+                      'Pagar con saldo (${PriceFormat.money(balance)})',
+                    ),
                   ),
                 ],
               ],
-            ),
+              if (data.status == RentalStatus.onRent) ...[
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                          await ref
+                              .read(rentalActionsProvider)
+                              .registerReturn(data.id);
+                        }),
+                  icon: const Icon(Icons.assignment_return),
+                  label: const Text('Registrar devolución'),
+                ),
+              ],
+            ],
           );
         },
+      ),
+    );
+  }
+
+  String _date(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/'
+      '${value.month.toString().padLeft(2, '0')}/${value.year}';
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
+        ],
       ),
     );
   }

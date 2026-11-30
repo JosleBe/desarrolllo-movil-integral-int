@@ -2,38 +2,52 @@ class Review {
   const Review({
     required this.id,
     required this.rentalId,
+    required this.listingId,
+    required this.listingTitle,
+    required this.sellerId,
+    required this.sellerName,
     required this.reviewerId,
     required this.reviewerName,
-    required this.sellerId,
     required this.rating,
     required this.comment,
     required this.createdAt,
-    this.reply,
+    this.sellerReply,
+    this.sellerRepliedAt,
   });
 
   final String id;
   final String rentalId;
+  final String listingId;
+  final String listingTitle;
+  final String sellerId;
+  final String sellerName;
   final String reviewerId;
   final String reviewerName;
-  final String sellerId;
   final int rating;
   final String comment;
   final DateTime createdAt;
-  final String? reply;
+  final String? sellerReply;
+  final DateTime? sellerRepliedAt;
 
-  bool get hasReply => reply != null && reply!.trim().isNotEmpty;
+  bool get hasReply => sellerReply != null && sellerReply!.isNotEmpty;
 
-  Review copyWith({String? reply}) => Review(
-    id: id,
-    rentalId: rentalId,
-    reviewerId: reviewerId,
-    reviewerName: reviewerName,
-    sellerId: sellerId,
-    rating: rating,
-    comment: comment,
-    createdAt: createdAt,
-    reply: reply ?? this.reply,
-  );
+  Review copyWith({String? sellerReply, DateTime? sellerRepliedAt}) {
+    return Review(
+      id: id,
+      rentalId: rentalId,
+      listingId: listingId,
+      listingTitle: listingTitle,
+      sellerId: sellerId,
+      sellerName: sellerName,
+      reviewerId: reviewerId,
+      reviewerName: reviewerName,
+      rating: rating,
+      comment: comment,
+      createdAt: createdAt,
+      sellerReply: sellerReply ?? this.sellerReply,
+      sellerRepliedAt: sellerRepliedAt ?? this.sellerRepliedAt,
+    );
+  }
 
   @override
   bool operator ==(Object other) => other is Review && other.id == id;
@@ -42,36 +56,18 @@ class Review {
   int get hashCode => id.hashCode;
 }
 
-class Reputation {
-  const Reputation({
-    required this.average,
-    required this.completedRentals,
-    required this.ratingCount,
-  });
+class ReviewSummary {
+  const ReviewSummary({required this.average, required this.count});
 
   final double average;
-  final int completedRentals;
-  final int ratingCount;
+  final int count;
 
-  Reputation copyWith({
-    double? average,
-    int? completedRentals,
-    int? ratingCount,
-  }) {
-    return Reputation(
-      average: average ?? this.average,
-      completedRentals: completedRentals ?? this.completedRentals,
-      ratingCount: ratingCount ?? this.ratingCount,
-    );
+  bool get isEmpty => count == 0;
+
+  static ReviewSummary fromReviews(Iterable<Review> reviews) {
+    final list = reviews.toList(growable: false);
+    if (list.isEmpty) return const ReviewSummary(average: 0, count: 0);
+    final total = list.fold<int>(0, (sum, review) => sum + review.rating);
+    return ReviewSummary(average: total / list.length, count: list.length);
   }
-
-  @override
-  bool operator ==(Object other) =>
-      other is Reputation &&
-      other.average == average &&
-      other.completedRentals == completedRentals &&
-      other.ratingCount == ratingCount;
-
-  @override
-  int get hashCode => Object.hash(average, completedRentals, ratingCount);
 }

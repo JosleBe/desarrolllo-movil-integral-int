@@ -3,84 +3,86 @@ import '../domain/report_repository.dart';
 
 class MockReportRepository implements ReportRepository {
   MockReportRepository() {
+    _seed();
+  }
+
+  final Map<String, Report> _reports = {};
+  int _idCounter = 0;
+
+  void _seed() {
     final now = DateTime.now();
-    _reports.addAll([
-      Report(
-        id: 'rep-0',
-        type: ReportTargetType.publication,
-        targetId: 'l-2',
-        reporterId: 'u-carlos',
-        reason: 'Publicación con información engañosa',
-        createdAt: now.subtract(const Duration(days: 2)),
-      ),
-      Report(
-        id: 'rep-1',
-        type: ReportTargetType.account,
-        targetId: 'u-pedro',
-        reporterId: 'u-maria',
-        reason: 'Comportamiento ofensivo en el chat',
-        createdAt: now.subtract(const Duration(days: 1)),
-        status: ReportStatus.inReview,
-      ),
-      Report(
-        id: 'rep-2',
-        type: ReportTargetType.message,
-        targetId: 'm-4',
-        reporterId: 'u-demo',
-        reason: 'Mensaje con datos personales',
-        createdAt: now.subtract(const Duration(hours: 6)),
-      ),
-    ]);
+    final message = Report(
+      id: _nextId(),
+      type: ReportType.message,
+      targetId: 'msg-seed-1',
+      targetLabel: 'Conversación de la renta R-001',
+      reason: 'El usuario pidió datos bancarios fuera de la plataforma.',
+      reporterId: 'u-maria',
+      reporterName: 'María G.',
+      createdAt: now.subtract(const Duration(hours: 6)),
+    );
+    final listing = Report(
+      id: _nextId(),
+      type: ReportType.listing,
+      targetId: 'l-2',
+      targetLabel: 'Estuche de dibujo técnico',
+      reason: 'Las fotos no corresponden al artículo publicado.',
+      reporterId: 'u-carlos',
+      reporterName: 'Carlos R.',
+      createdAt: now.subtract(const Duration(days: 2)),
+      status: ReportStatus.resolved,
+    );
+    _reports[message.id] = message;
+    _reports[listing.id] = listing;
   }
 
-  final List<Report> _reports = <Report>[];
-
-  int _counter = 3;
+  String _nextId() => 'report-${_idCounter++}';
 
   @override
-  Future<List<Report>> listAll() async {
-    final items = List<Report>.from(_reports)
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return List.unmodifiable(items);
-  }
-
-  @override
-  Future<List<Report>> listByType(ReportTargetType type) async {
-    final items = _reports.where((report) => report.type == type).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return List.unmodifiable(items);
-  }
-
-  @override
-  Future<Report> submit({
-    required ReportTargetType type,
+  Future<Report> create({
+    required ReportType type,
     required String targetId,
-    required String reporterId,
+    required String targetLabel,
     required String reason,
+    required String reporterId,
+    required String reporterName,
   }) async {
-    if (reason.trim().isEmpty) throw const ReportReasonRequired();
-    if (targetId.trim().isEmpty) throw const ReportNotFound();
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw const InvalidReport('Indica el motivo del reporte');
+    }
     final report = Report(
-      id: 'rep-${_counter++}',
+      id: _nextId(),
       type: type,
-      targetId: targetId.trim(),
+      targetId: targetId,
+      targetLabel: targetLabel,
+      reason: trimmed,
       reporterId: reporterId,
-      reason: reason.trim(),
+      reporterName: reporterName,
       createdAt: DateTime.now(),
     );
-    _reports.add(report);
+    _reports[report.id] = report;
     return report;
   }
 
   @override
-  Future<Report> setStatus({
+  Future<List<Report>> listAll() async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    return _reports.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<Report> updateStatus({
     required String reportId,
     required ReportStatus status,
   }) async {
-    final index = _reports.indexWhere((report) => report.id == reportId);
-    if (index < 0) throw const ReportNotFound();
-    final updated = _reports[index].copyWith(status: status);
-    _reports[index] = updated;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    final report = _reports[reportId];
+    if (report == null) throw const ReportNotFound();
+    final updated = report.copyWith(status: status);
+    _reports[reportId] = updated;
     return updated;
   }
 }

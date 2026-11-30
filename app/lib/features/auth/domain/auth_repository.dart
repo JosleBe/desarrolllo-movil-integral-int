@@ -109,6 +109,8 @@ abstract interface class AuthRepository {
     required String userId,
     required String title,
     required String message,
+    NotificationType type = NotificationType.system,
+    String? rentalId,
   });
 }
 

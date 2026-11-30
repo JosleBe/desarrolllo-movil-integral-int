@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
+import '../../../core/widgets/async_state_views.dart';
 import '../../catalog/presentation/price_format.dart';
 import '../../chat/domain/chat_conversation.dart';
 import '../../chat/presentation/providers/chat_providers.dart';
+import '../../reviews/presentation/review_form_page.dart';
 import '../domain/rental.dart';
 import '../domain/rental_repository.dart';
+import '../domain/rental_status.dart';
 import 'payment_page.dart';
 import 'providers/rental_actions.dart';
 import 'providers/rentals_providers.dart';
@@ -23,8 +26,11 @@ class MyBookingsPage extends ConsumerWidget {
 
     return Scaffold(
       body: rentals.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const AppLoadingView(),
+        error: (e, _) => AppErrorView(
+          error: e,
+          onRetry: () => ref.invalidate(myRentalsProvider),
+        ),
         data: (items) {
           if (items.isEmpty) {
             return const Center(
@@ -42,8 +48,7 @@ class MyBookingsPage extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) =>
-                _BookingTile(rental: items[index]),
+            itemBuilder: (context, index) => _BookingTile(rental: items[index]),
           );
         },
       ),
@@ -83,10 +88,7 @@ class _BookingTile extends ConsumerWidget {
               spacing: 8,
               runSpacing: 4,
               children: [
-                Text(
-                  rental.listingTitle,
-                  style: theme.textTheme.titleMedium,
-                ),
+                Text(rental.listingTitle, style: theme.textTheme.titleMedium),
                 Chip(
                   label: Text(
                     rental.status.label,
@@ -120,12 +122,19 @@ class _BookingTile extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.hourglass_empty, size: 16, color: Colors.orange.shade900),
+                    Icon(
+                      Icons.hourglass_empty,
+                      size: 16,
+                      color: Colors.orange.shade900,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Esperando aprobación del vendedor para habilitar el pago.',
-                        style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.orange.shade900,
+                        ),
                       ),
                     ),
                   ],
@@ -145,7 +154,11 @@ class _BookingTile extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.cancel, size: 16, color: Colors.red.shade900),
+                        Icon(
+                          Icons.cancel,
+                          size: 16,
+                          color: Colors.red.shade900,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -164,7 +177,10 @@ class _BookingTile extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(
                         'Motivo: ${rental.rejectionReason}',
-                        style: TextStyle(fontSize: 12, color: Colors.red.shade900),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.red.shade900,
+                        ),
                       ),
                     ],
                   ],
@@ -208,6 +224,16 @@ class _BookingTile extends ConsumerWidget {
                     icon: const Icon(Icons.qr_code, size: 18),
                     label: const Text('Ver boleto'),
                   ),
+                if (rental.status == RentalStatus.finished)
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ReviewFormPage(rental: rental),
+                      ),
+                    ),
+                    icon: const Icon(Icons.star_outline, size: 18),
+                    label: const Text('Calificar'),
+                  ),
               ],
             ),
           ],
@@ -223,9 +249,9 @@ class _BookingTile extends ConsumerWidget {
       context.push(AppRoutes.chat(chat.id), extra: chat);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir el chat: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('No se pudo abrir el chat: $e')));
       }
     }
   }

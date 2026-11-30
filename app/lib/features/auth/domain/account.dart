@@ -29,29 +29,33 @@ class ActiveSession {
   int get hashCode => id.hashCode;
 }
 
-enum AppNotificationType {
+/// Aviso interno mostrado al usuario (HU-27, HU-52).
+enum NotificationType {
+  rental('Renta'),
+  account('Cuenta'),
+  moderation('Moderación'),
+  message('Mensaje'),
+  system('Sistema'),
   approved('Aprobada'),
   rejected('Rechazada'),
   payment('Pago'),
   returned('Devolución'),
   credit('Crédito'),
-  lateFee('Cargo por retraso'),
-  moderation('Moderación'),
-  other('Aviso');
+  lateFee('Cargo por retraso');
 
-  const AppNotificationType(this.label);
+  const NotificationType(this.label);
   final String label;
 }
 
-/// Aviso interno mostrado al usuario (HU-27: motivo de la moderación).
 class AppNotification {
   const AppNotification({
     required this.id,
     required this.title,
     required this.message,
     required this.createdAt,
+    this.type = NotificationType.system,
+    this.rentalId,
     this.isRead = false,
-    this.type,
     this.targetId,
   });
 
@@ -59,8 +63,11 @@ class AppNotification {
   final String title;
   final String message;
   final DateTime createdAt;
+  final NotificationType type;
+
+  /// Renta asociada; el aviso abre su detalle al tocarlo.
+  final String? rentalId;
   final bool isRead;
-  final AppNotificationType? type;
   final String? targetId;
 
   AppNotification copyWith({bool? isRead}) => AppNotification(
@@ -68,8 +75,9 @@ class AppNotification {
     title: title,
     message: message,
     createdAt: createdAt,
-    isRead: isRead ?? this.isRead,
     type: type,
+    rentalId: rentalId,
+    isRead: isRead ?? this.isRead,
     targetId: targetId,
   );
 

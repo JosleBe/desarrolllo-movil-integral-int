@@ -60,17 +60,14 @@ void main() {
 
       final notice = store
           .forUser('u-ren')
-          .firstWhere((item) => item.type == AppNotificationType.credit);
+          .firstWhere((item) => item.type == NotificationType.credit);
       expect(notice.targetId, rental.id);
       expect(notice.message, contains('120.00'));
     });
 
     test('el pago permite usar el saldo acreditado', () async {
       final cancelledRental = await confirmedRental(listingId: 'l-origen');
-      await repo.cancelBySeller(
-        rentalId: cancelledRental.id,
-        creditAmount: 60,
-      );
+      await repo.cancelBySeller(rentalId: cancelledRental.id, creditAmount: 60);
 
       final rental = await approvedRental(listingId: 'l-pago');
       final paid = await repo.pay(rentalId: rental.id, useCredit: 10);
@@ -79,13 +76,10 @@ void main() {
       expect(paid.payment!.creditApplied, 10);
       expect(paid.creditApplied, 10);
       expect(balance.balance, 50);
-      expect(
-        balance.movements.where((item) => item.isDebit).length,
-        1,
-      );
+      expect(balance.movements.where((item) => item.isDebit).length, 1);
       final notice = store
           .forUser('u-ren')
-          .firstWhere((item) => item.type == AppNotificationType.payment);
+          .firstWhere((item) => item.type == NotificationType.payment);
       expect(notice.targetId, rental.id);
     });
 
@@ -121,7 +115,7 @@ void main() {
       expect(returned.returnedAt, returnedAt);
       final notice = store
           .forUser('u-ren')
-          .firstWhere((item) => item.type == AppNotificationType.lateFee);
+          .firstWhere((item) => item.type == NotificationType.lateFee);
       expect(notice.targetId, rental.id);
     });
 

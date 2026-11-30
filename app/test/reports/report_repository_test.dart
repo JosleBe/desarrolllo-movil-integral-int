@@ -1,54 +1,104 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sruu/core/storage/token_storage.dart';
+import 'package:sruu/features/admin/domain/audit_entry.dart';
+import 'package:sruu/features/admin/presentation/providers/admin_providers.dart';
+import 'package:sruu/features/auth/data/mock_auth_repository.dart';
+import 'package:sruu/features/auth/presentation/providers/auth_controller.dart';
 import 'package:sruu/features/reports/data/mock_report_repository.dart';
 import 'package:sruu/features/reports/domain/report.dart';
 import 'package:sruu/features/reports/domain/report_repository.dart';
+import 'package:sruu/features/reports/presentation/providers/report_providers.dart';
 
 void main() {
-  late MockReportRepository repository;
-
-  setUp(() => repository = MockReportRepository());
-
-  test('registra reportes de usuario, publicación y mensaje', () async {
+  test('HU-46 guarda tipo e identificador y llega a la cola', () async {
+    final repository = MockReportRepository();
     final before = await repository.listAll();
 
-    for (final type in ReportTargetType.values) {
-      final report = await repository.submit(
-        type: type,
-        targetId: 'target-${type.name}',
-        reporterId: 'u-demo',
-        reason: 'Motivo ${type.label}',
-      );
+    final report = await repository.create(
+      type: ReportType.account,
+      targetId: 'u-sospechoso',
+      targetLabel: 'Usuario sospechoso',
+      reason: '  Solicita pagos fuera de la plataforma  ',
+      reporterId: 'u-demo',
+      reporterName: 'Usuario Demo',
+    );
 
-      expect(report.type, type);
-      expect(report.targetId, 'target-${type.name}');
-      final byType = await repository.listByType(type);
-      expect(byType.map((item) => item.id), contains(report.id));
-    }
+    expect(report.type, ReportType.account);
+    expect(report.targetId, 'u-sospechoso');
+    expect(report.reason, 'Solicita pagos fuera de la plataforma');
+    expect(report.status, ReportStatus.pending);
 
     final after = await repository.listAll();
-    expect(after.length, before.length + ReportTargetType.values.length);
+    expect(after.length, before.length + 1);
+    expect(after.first, report);
   });
 
-  test('valida el motivo y permite actualizar el estado', () async {
+  test('HU-46 exige motivo y permite resolver o descartar', () async {
+    final repository = MockReportRepository();
+
     expect(
-      repository.submit(
-        type: ReportTargetType.account,
-        targetId: 'u-otro',
-        reporterId: 'u-demo',
+      () => repository.create(
+        type: ReportType.listing,
+        targetId: 'l-1',
+        targetLabel: 'Artículo',
         reason: '   ',
+        reporterId: 'u-demo',
+        reporterName: 'Usuario Demo',
       ),
-      throwsA(isA<ReportReasonRequired>()),
+      throwsA(isA<InvalidReport>()),
     );
 
-    final updated = await repository.setStatus(
-      reportId: 'rep-0',
+    final pending = (await repository.listAll()).firstWhere(
+      (report) => report.isPending,
+    );
+    final resolved = await repository.updateStatus(
+      reportId: pending.id,
       status: ReportStatus.resolved,
     );
+    expect(resolved.status, ReportStatus.resolved);
+  });
 
-    expect(updated.status, ReportStatus.resolved);
-    expect(
-      repository.setStatus(reportId: 'rep-404', status: ReportStatus.pending),
-      throwsA(isA<ReportNotFound>()),
+  test('HU-46 registra cada tipo de reporte en la bitácora', () async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    final auth = MockAuthRepository(TokenStorage(const FlutterSecureStorage()));
+    final container = ProviderContainer(
+      overrides: [authRepositoryProvider.overrideWithValue(auth)],
     );
+    addTearDown(container.dispose);
+
+    await container
+        .read(authControllerProvider.notifier)
+        .login(email: 'demo@utez.edu.mx', password: 'demo1234');
+
+    final actions = container.read(reportActionsProvider);
+    await actions.submit(
+      type: ReportType.listing,
+      targetId: 'l-1',
+      targetLabel: 'Bata',
+      reason: 'Fotos falsas',
+    );
+    await actions.submit(
+      type: ReportType.account,
+      targetId: 'u-otro',
+      targetLabel: 'Otra cuenta',
+      reason: 'Lenguaje ofensivo',
+    );
+    await actions.submit(
+      type: ReportType.message,
+      targetId: 'm-1',
+      targetLabel: 'Mensaje',
+      reason: 'Spam',
+    );
+
+    final audit = await container.read(auditEntriesProvider.future);
+    final actionsRecorded = audit.map((entry) => entry.action).toSet();
+    expect(actionsRecorded, contains(AuditAction.listingReported));
+    expect(actionsRecorded, contains(AuditAction.accountReported));
+    expect(actionsRecorded, contains(AuditAction.messageReported));
+
+    final reports = await container.read(reportsProvider.future);
+    expect(reports.length, 5);
   });
 }

@@ -1,17 +1,17 @@
-enum ReportTargetType {
-  account('Usuario'),
-  publication('Publicación'),
+enum ReportType {
+  listing('Publicación'),
+  account('Cuenta'),
   message('Mensaje');
 
-  const ReportTargetType(this.label);
+  const ReportType(this.label);
 
   final String label;
 }
 
 enum ReportStatus {
   pending('Pendiente'),
-  inReview('En revisión'),
-  resolved('Resuelto');
+  resolved('Resuelta'),
+  dismissed('Descartada');
 
   const ReportStatus(this.label);
 
@@ -23,29 +23,39 @@ class Report {
     required this.id,
     required this.type,
     required this.targetId,
-    required this.reporterId,
+    required this.targetLabel,
     required this.reason,
+    required this.reporterId,
+    required this.reporterName,
     required this.createdAt,
     this.status = ReportStatus.pending,
   });
 
   final String id;
-  final ReportTargetType type;
+  final ReportType type;
   final String targetId;
-  final String reporterId;
+  final String targetLabel;
   final String reason;
+  final String reporterId;
+  final String reporterName;
   final DateTime createdAt;
   final ReportStatus status;
 
-  Report copyWith({ReportStatus? status}) => Report(
-    id: id,
-    type: type,
-    targetId: targetId,
-    reporterId: reporterId,
-    reason: reason,
-    createdAt: createdAt,
-    status: status ?? this.status,
-  );
+  bool get isPending => status == ReportStatus.pending;
+
+  Report copyWith({ReportStatus? status}) {
+    return Report(
+      id: id,
+      type: type,
+      targetId: targetId,
+      targetLabel: targetLabel,
+      reason: reason,
+      reporterId: reporterId,
+      reporterName: reporterName,
+      createdAt: createdAt,
+      status: status ?? this.status,
+    );
+  }
 
   @override
   bool operator ==(Object other) => other is Report && other.id == id;

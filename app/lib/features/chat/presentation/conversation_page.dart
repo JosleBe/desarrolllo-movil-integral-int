@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/widgets/app_theme_scope.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../reports/domain/report.dart';
-import '../../reports/presentation/report_page.dart';
+import '../../reports/presentation/report_dialog.dart';
 import '../domain/chat_conversation.dart';
 import '../domain/chat_message.dart';
 import 'providers/chat_providers.dart';
@@ -44,76 +43,74 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
     messages.removeWhere((message) => !seen.add(message.id));
     messages.sort((a, b) => a.sentAt.compareTo(b.sentAt));
 
-    return AppThemeScope(
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.conversation.otherUserName(me)),
-              Text(
-                widget.conversation.listingTitle,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        body: Column(
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: history.isLoading && messages.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : messages.isEmpty
-                  ? const Center(child: Text('Aún no hay mensajes'))
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: messages.length,
-                      itemBuilder: (context, index) {
-                        final message = messages[index];
-                        return _MessageTile(
-                          message: message,
-                          mine: message.isMine(me),
-                          onReport: message.isMine(me)
-                              ? null
-                              : () => _report(message),
-                        );
-                      },
-                    ),
+            Text(widget.conversation.otherUserName(me)),
+            Text(
+              widget.conversation.listingTitle,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (closed)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Esta conversación fue cerrada'),
-              )
-            else
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _controller,
-                          decoration: const InputDecoration(
-                            hintText: 'Escribe un mensaje...',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          onSubmitted: (_) => _send(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        onPressed: _send,
-                        icon: const Icon(Icons.send),
-                        tooltip: 'Enviar',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: history.isLoading && messages.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : messages.isEmpty
+                ? const Center(child: Text('Aún no hay mensajes'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final message = messages[index];
+                      return _MessageTile(
+                        message: message,
+                        mine: message.isMine(me),
+                        onReport: message.isMine(me)
+                            ? null
+                            : () => _report(message),
+                      );
+                    },
+                  ),
+          ),
+          if (closed)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Esta conversación fue cerrada'),
+            )
+          else
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        decoration: const InputDecoration(
+                          hintText: 'Escribe un mensaje...',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _send(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _send,
+                      icon: const Icon(Icons.send),
+                      tooltip: 'Enviar',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -133,19 +130,14 @@ class _ChatConversationPageState extends ConsumerState<ChatConversationPage> {
     }
   }
 
-  Future<void> _report(ChatMessage message) async {
-    final report = await Navigator.of(context).push<Report>(
-      MaterialPageRoute<Report>(
-        builder: (_) =>
-            ReportPage(type: ReportTargetType.message, targetId: message.id),
-      ),
+  Future<void> _report(ChatMessage message) {
+    return showReportDialog(
+      context: context,
+      ref: ref,
+      type: ReportType.message,
+      targetId: message.id,
+      targetLabel: message.body,
     );
-    if (report == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Reporte enviado a moderación')),
-      );
   }
 }
 

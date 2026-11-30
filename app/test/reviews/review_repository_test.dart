@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sruu/features/catalog/domain/catalog_enums.dart';
+import 'package:sruu/features/rentals/domain/rental.dart';
+import 'package:sruu/features/rentals/domain/rental_status.dart';
 import 'package:sruu/features/reviews/data/mock_review_repository.dart';
 import 'package:sruu/features/reviews/domain/review.dart';
 import 'package:sruu/features/reviews/domain/review_repository.dart';
@@ -8,85 +11,189 @@ void main() {
 
   setUp(() => repository = MockReviewRepository());
 
-  Future<Review> submitRental(String rentalId, String sellerId) {
-    return repository.submit(
-      rentalId: rentalId,
-      sellerId: sellerId,
-      reviewerId: 'u-demo',
-      reviewerName: 'Usuario Demo',
-      rating: 5,
-      comment: 'Excelente renta',
+  Rental rental({
+    String id = 'r-test',
+    String renterId = 'u-renter',
+    RentalStatus status = RentalStatus.finished,
+  }) {
+    final now = DateTime(2026, 11, 20);
+    return Rental(
+      id: id,
+      listingId: 'l-test',
+      listingTitle: 'Artículo de prueba',
+      renterId: renterId,
+      renterName: 'Rentador',
+      ownerId: 'u-seller',
+      ownerName: 'Vendedor',
+      period: RentalPeriod.day,
+      startDate: now.subtract(const Duration(days: 5)),
+      endDate: now.subtract(const Duration(days: 3)),
+      amount: 50,
+      status: status,
     );
   }
 
-  test('permite una sola reseña por renta', () async {
-    final before = await repository.listForSeller('u-demo');
-    final created = await submitRental('r-libre-1', 'u-demo');
-
-    expect(created.rentalId, 'r-libre-1');
-    final after = await repository.listForSeller('u-demo');
-    expect(after.length, before.length + 1);
-    expect(
-      submitRental('r-libre-1', 'u-demo'),
-      throwsA(isA<AlreadyReviewed>()),
-    );
-  });
-
-  test('impide calificar rentas ajenas o no finalizadas', () async {
-    expect(
-      repository.submit(
-        rentalId: 'r-seed-5',
-        sellerId: 'u-laura',
-        reviewerId: 'u-demo',
-        reviewerName: 'Usuario Demo',
+  group('HU-43 calificar y reseñar', () {
+    test('crea una reseña para una renta finalizada del rentador', () async {
+      final review = await repository.create(
+        rental: rental(),
+        reviewerId: 'u-renter',
+        reviewerName: 'Rentador',
         rating: 5,
-        comment: 'Renta en curso',
-      ),
-      throwsA(isA<RentalNotReviewable>()),
-    );
-    expect(
-      await repository.canReview(rentalId: 'r-seed-4', reviewerId: 'u-demo'),
-      isTrue,
-    );
-    expect(
-      await repository.canReview(rentalId: 'r-seed-1', reviewerId: 'u-demo'),
-      isFalse,
-    );
-  });
+        comment: '  Excelente  ',
+      );
 
-  test('permite una sola respuesta por reseña', () async {
-    final replied = await repository.reply(
-      reviewId: 'rv-2',
-      reply: 'Gracias por opinar',
-    );
+      expect(review.rating, 5);
+      expect(review.comment, 'Excelente');
+      expect(review.rentalId, 'r-test');
+      expect(review.sellerId, 'u-seller');
+      expect(await repository.findByRental('r-test'), review);
+    });
 
-    expect(replied.reply, 'Gracias por opinar');
-    expect(replied.hasReply, isTrue);
-    expect(
-      repository.reply(reviewId: 'rv-2', reply: 'Otra respuesta'),
-      throwsA(isA<AlreadyReplied>()),
-    );
-    expect(
-      repository.reply(reviewId: 'rv-0', reply: 'Duplicada'),
-      throwsA(isA<AlreadyReplied>()),
-    );
-  });
+    test('solo permite una reseña por renta', () async {
+      await repository.create(
+        rental: rental(),
+        reviewerId: 'u-renter',
+        reviewerName: 'Rentador',
+        rating: 5,
+        comment: 'Primera',
+      );
 
-  test('calcula reputación con promedio y rentas completadas', () async {
-    final initial = await repository.reputationFor('u-demo');
+      expect(
+        () => repository.create(
+          rental: rental(),
+          reviewerId: 'u-renter',
+          reviewerName: 'Rentador',
+          rating: 4,
+          comment: 'Segunda',
+        ),
+        throwsA(isA<DuplicateReview>()),
+      );
+    });
 
-    expect(initial.ratingCount, 2);
-    expect(initial.average, 4.5);
-    expect(initial.completedRentals, 3);
+    test('rechaza rentas que no están finalizadas', () async {
+      expect(
+        () => repository.create(
+          rental: rental(status: RentalStatus.onRent),
+          reviewerId: 'u-renter',
+          reviewerName: 'Rentador',
+          rating: 5,
+          comment: 'Muy pronto',
+        ),
+        throwsA(isA<ReviewNotAllowed>()),
+      );
+    });
 
-    await submitRental('r-libre-2', 'u-demo');
-    final updated = await repository.reputationFor('u-demo');
+    test('rechaza a quien no completó la renta', () async {
+      expect(
+        () => repository.create(
+          rental: rental(),
+          reviewerId: 'u-intruso',
+          reviewerName: 'Intruso',
+          rating: 5,
+          comment: 'No participé',
+        ),
+        throwsA(isA<ReviewNotAllowed>()),
+      );
+    });
 
-    expect(updated.ratingCount, 3);
-    expect(updated.average, 4.7);
+    test('valida el rango de calificación', () async {
+      expect(
+        () => repository.create(
+          rental: rental(),
+          reviewerId: 'u-renter',
+          reviewerName: 'Rentador',
+          rating: 6,
+          comment: 'Fuera de rango',
+        ),
+        throwsA(isA<InvalidReview>()),
+      );
+    });
 
-    final empty = await repository.reputationFor('u-sin-resenas');
-    expect(empty.ratingCount, 0);
-    expect(empty.average, 0);
+    test('lista reseñas por vendedor y por publicación', () async {
+      final sellerReviews = await repository.listForSeller('u-laura');
+      final listingReviews = await repository.listForListing('l-1');
+
+      expect(sellerReviews, isNotEmpty);
+      expect(sellerReviews.every((r) => r.sellerId == 'u-laura'), isTrue);
+      expect(listingReviews, isNotEmpty);
+      expect(listingReviews.every((r) => r.listingId == 'l-1'), isTrue);
+    });
+
+    test('HU-45 el vendedor responde una sola vez bajo la reseña', () async {
+      final updated = await repository.reply(
+        reviewId: 'rev-seed-1',
+        sellerId: 'u-laura',
+        reply: '  Gracias por tu comentario  ',
+      );
+
+      expect(updated.sellerReply, 'Gracias por tu comentario');
+      expect(updated.hasReply, isTrue);
+      expect(
+        () => repository.reply(
+          reviewId: 'rev-seed-1',
+          sellerId: 'u-laura',
+          reply: 'Segunda respuesta',
+        ),
+        throwsA(isA<DuplicateReview>()),
+      );
+    });
+
+    test('HU-45 solo el vendedor de la reseña puede responder', () async {
+      expect(
+        () => repository.reply(
+          reviewId: 'rev-seed-1',
+          sellerId: 'u-pedro',
+          reply: 'No soy el vendedor',
+        ),
+        throwsA(isA<ReviewNotAllowed>()),
+      );
+    });
+
+    test('HU-45 rechaza una respuesta vacía', () async {
+      expect(
+        () => repository.reply(
+          reviewId: 'rev-seed-2',
+          sellerId: 'u-pedro',
+          reply: '   ',
+        ),
+        throwsA(isA<InvalidReview>()),
+      );
+    });
+
+    test('calcula promedio y número de reseñas', () {
+      final summary = ReviewSummary.fromReviews([
+        Review(
+          id: 'a',
+          rentalId: 'r1',
+          listingId: 'l1',
+          listingTitle: 'Uno',
+          sellerId: 's',
+          sellerName: 'S',
+          reviewerId: 'r',
+          reviewerName: 'R',
+          rating: 5,
+          comment: '',
+          createdAt: DateTime(2026),
+        ),
+        Review(
+          id: 'b',
+          rentalId: 'r2',
+          listingId: 'l1',
+          listingTitle: 'Uno',
+          sellerId: 's',
+          sellerName: 'S',
+          reviewerId: 'r',
+          reviewerName: 'R',
+          rating: 3,
+          comment: '',
+          createdAt: DateTime(2026),
+        ),
+      ]);
+
+      expect(summary.count, 2);
+      expect(summary.average, 4);
+      expect(ReviewSummary.fromReviews(const []).isEmpty, isTrue);
+    });
   });
 }
