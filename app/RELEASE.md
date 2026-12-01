@@ -95,6 +95,16 @@ Si ya tienes instalada una versión firmada con otra llave (por ejemplo debug), 
 6. Instalar y probar el APK en un teléfono (punto 5). Comprobar que es producción: el
    nombre es "SRUU" (sin "Dev" ni "QA"), no hay banner "debug" y en Mi perfil no aparece
    "Panel de modos y ambientes". Si aparece, se compiló sin `AMBIENTE=prod`.
+7. Hacer commit del cambio de versión, crear el tag y publicar el Release en GitHub con el APK
+   (el tag es `v` + el `X.Y.Z` de `pubspec.yaml`):
+   ```bash
+   git tag -a v0.1.2 -m "SRUU 0.1.2" && git push origin v0.1.2
+   cp build/app/outputs/flutter-apk/app-prod-release.apk sruu-v0.1.2-prod.apk
+   gh release create v0.1.2 sruu-v0.1.2-prod.apk --title "SRUU v0.1.2" --notes-file notas.md
+   ```
+   O desde GitHub → Releases → *Draft a new release*: elegir el tag, escribir las notas y
+   arrastrar el APK a *Attach binaries*. El repositorio es público: el APK queda descargable
+   para cualquiera, así que nunca adjuntes `key.properties`, el `.jks` ni un `.env`.
 
 ## Archivos
 | Archivo | Qué hace |
