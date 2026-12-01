@@ -16,6 +16,9 @@ spring:
     port: ${SRUU_MAIL_PORT:1025}
     username: ${SRUU_MAIL_USER:}
     password: ${SRUU_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SRUU_MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${SRUU_MAIL_STARTTLS:false}
   jackson:
     default-property-inclusion: non_null
   servlet:
@@ -40,6 +43,18 @@ management:
 sruu:
   # Solo desarrollo: crea las cuentas demo del equipo (demo, laura y pedro; ver DemoDataSeeder).
   seed-demo: ${SRUU_SEED_DEMO:false}
+  payments:
+    # simulated: sin cobro real (desarrollo y pruebas). stripe: cobro con tarjeta.
+    provider: ${SRUU_PAYMENTS_PROVIDER:simulated}
+    # Solo desarrollo/pruebas: permite que el cliente pida un rechazo simulado
+    # de la pasarela. En producción queda apagado y se ignora la petición.
+    allow-simulated-failure: ${SRUU_ALLOW_SIMULATED_FAILURE:false}
+    stripe:
+      # Nunca en el repositorio: se definen por variable de entorno o en
+      # backend/config/application.properties (ignorado por git).
+      secret-key: ${SRUU_STRIPE_SECRET_KEY:}
+      publishable-key: ${SRUU_STRIPE_PUBLISHABLE_KEY:}
+      webhook-secret: ${SRUU_STRIPE_WEBHOOK_SECRET:}
   jwt:
     # Clave HMAC de al menos 32 bytes. En producción SIEMPRE se define por variable de entorno.
     secret: ${SRUU_JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}

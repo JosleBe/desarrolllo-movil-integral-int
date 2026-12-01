@@ -42,10 +42,15 @@ class RentalController {
 
     private final RentalService service;
     private final ReceptionService reception;
+    private final boolean allowSimulatedFailure;
 
-    RentalController(RentalService service, ReceptionService reception) {
+    RentalController(
+            RentalService service,
+            ReceptionService reception,
+            PaymentsProperties payments) {
         this.service = service;
         this.reception = reception;
+        this.allowSimulatedFailure = payments.allowSimulatedFailure();
     }
 
     @PostMapping("/rentals")
@@ -127,7 +132,18 @@ class RentalController {
             @PathVariable UUID id,
             @Valid @RequestBody PayRequest body) {
         return service.pay(subject(jwt), id, Boolean.TRUE.equals(body.useBalance()),
-                Boolean.TRUE.equals(body.simulateFailure()));
+                allowSimulatedFailure && Boolean.TRUE.equals(body.simulateFailure()));
+    }
+
+    record CheckoutRequest(@NotNull Boolean useBalance) {}
+
+    /** HU-14: inicia el pago; con Stripe devuelve el clientSecret de la tarjeta. */
+    @PostMapping("/rentals/{id}/checkout")
+    CheckoutResponse checkout(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @Valid @RequestBody CheckoutRequest body) {
+        return service.checkout(subject(jwt), id, Boolean.TRUE.equals(body.useBalance()));
     }
 
     @GetMapping("/rentals/{id}/ticket")

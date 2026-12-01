@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sruu/features/catalog/domain/catalog_enums.dart';
 import 'package:sruu/features/rentals/data/api_rental_repository.dart';
+import 'package:sruu/features/rentals/data/stripe_card_sheet.dart';
 import 'package:sruu/features/rentals/domain/credit_balance.dart';
 import 'package:sruu/features/rentals/domain/earnings_period.dart';
 import 'package:sruu/features/rentals/domain/qr_ticket.dart';
@@ -104,7 +105,7 @@ void main() {
     test('tras pagar trae el boleto firmado del servidor', () async {
       final payload =
           'SRUU|3f1c1a52-1d7e-4b5f-9a50-6b1e1f0c2b3a|PICKUP|${'a1b2c3d4' * 8}';
-      server.on('POST', '/rentals/r-1/pay', 200, {'status': 'CONFIRMED'});
+      server.on('POST', '/rentals/r-1/checkout', 200, {'next': 'PAID'});
       server.on('GET', '/rentals/r-1', 200, rentalJson(history: [
         {'status': 'PAID', 'actorName': 'Rubén', 'at': '2026-11-03T16:00:00Z'},
         {'status': 'CONFIRMED', 'actorName': 'Sistema', 'at': '2026-11-03T16:00:00Z'},
@@ -119,7 +120,7 @@ void main() {
 
       final rental = await repo.pay(rentalId: 'r-1', useCredit: 50);
 
-      expect(server.bodyOf('POST', '/rentals/r-1/pay')['useBalance'], isTrue);
+      expect(server.bodyOf('POST', '/rentals/r-1/checkout')['useBalance'], isTrue);
       expect(rental.status, RentalStatus.confirmed);
       expect(rental.payment!.reference, 'PAY-1');
       expect(rental.history.map((e) => e.status),
@@ -265,4 +266,81 @@ void main() {
       );
     });
   });
+
+  group('Pago con tarjeta por Stripe (HU-14)', () {
+    test('abre la hoja de pago con el clientSecret y espera la confirmación',
+        () async {
+      final sheet = _FakeCardSheet();
+      repo = ApiRentalRepository(server.dio(), cardSheet: sheet);
+      server.on('POST', '/rentals/r-1/checkout', 200, {
+        'next': 'REQUIRES_CARD',
+        'clientSecret': 'pi_1_secret_x',
+        'publishableKey': 'pk_test_x',
+        'amount': 80,
+      });
+      server.on('GET', '/rentals/r-1', 200, rentalJson());
+
+      final rental = await repo.pay(rentalId: 'r-1');
+
+      expect(sheet.clientSecret, 'pi_1_secret_x');
+      expect(sheet.publishableKey, 'pk_test_x');
+      expect(rental.status, isNot(RentalStatus.approved));
+    });
+
+    test('si el Rentador cierra la hoja no se consulta la renta', () async {
+      repo = ApiRentalRepository(
+        server.dio(),
+        cardSheet: _FakeCardSheet(error: const PaymentCancelled()),
+      );
+      server.on('POST', '/rentals/r-1/checkout', 200, {
+        'next': 'REQUIRES_CARD',
+        'clientSecret': 'pi_1_secret_x',
+        'publishableKey': 'pk_test_x',
+      });
+
+      await expectLater(
+        repo.pay(rentalId: 'r-1'),
+        throwsA(isA<PaymentCancelled>()),
+      );
+    });
+
+    test('si el webhook no llega a tiempo avisa que se está procesando',
+        () async {
+      repo = ApiRentalRepository(
+        server.dio(),
+        cardSheet: _FakeCardSheet(),
+        confirmTimeout: Duration.zero,
+      );
+      server.on('POST', '/rentals/r-1/checkout', 200, {
+        'next': 'REQUIRES_CARD',
+        'clientSecret': 'pi_1_secret_x',
+        'publishableKey': 'pk_test_x',
+      });
+      server.on('GET', '/rentals/r-1', 200,
+          rentalJson(status: 'APPROVED', paymentReference: null));
+
+      await expectLater(
+        repo.pay(rentalId: 'r-1'),
+        throwsA(isA<PaymentProcessing>()),
+      );
+    });
+  });
+}
+
+class _FakeCardSheet extends StripeCardSheet {
+  _FakeCardSheet({this.error});
+
+  final Exception? error;
+  String? clientSecret;
+  String? publishableKey;
+
+  @override
+  Future<void> collect({
+    required String publishableKey,
+    required String clientSecret,
+  }) async {
+    this.publishableKey = publishableKey;
+    this.clientSecret = clientSecret;
+    if (error != null) throw error!;
+  }
 }

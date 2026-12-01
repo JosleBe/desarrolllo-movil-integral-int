@@ -10,6 +10,7 @@ import '../domain/rental.dart';
 import '../domain/rental_repository.dart';
 import '../domain/rental_status.dart';
 import '../domain/seller_earnings.dart';
+import 'stripe_card_sheet.dart';
 
 /// Rentas contra el backend (HU-12 a HU-21, HU-36 a HU-40).
 ///
@@ -17,9 +18,19 @@ import '../domain/seller_earnings.dart';
 /// por retraso) y genera los avisos y la bitácora; este repositorio solo
 /// traduce entre la API y el dominio.
 class ApiRentalRepository implements RentalRepository {
-  ApiRentalRepository(this._dio);
+  ApiRentalRepository(
+    this._dio, {
+    this.cardSheet = const StripeCardSheet(),
+    this.confirmTimeout = const Duration(seconds: 20),
+  });
 
   final Dio _dio;
+
+  /// Hoja de pago con tarjeta (sustituible en pruebas).
+  final StripeCardSheet cardSheet;
+
+  /// Cuánto esperar la confirmación del webhook tras pagar con tarjeta.
+  final Duration confirmTimeout;
 
   // ---------- Rentador y Vendedor ----------
 
@@ -65,12 +76,39 @@ class ApiRentalRepository implements RentalRepository {
     bool forceSuccess = true,
     double useCredit = 0,
   }) => _guard(() async {
-    await _dio.post<Map<String, dynamic>>(
-      '/rentals/$rentalId/pay',
-      data: {'useBalance': useCredit > 0, 'simulateFailure': !forceSuccess},
+    if (!forceSuccess) {
+      // Solo desarrollo: el backend lo ignora salvo que permita simular rechazos.
+      await _dio.post<Map<String, dynamic>>(
+        '/rentals/$rentalId/pay',
+        data: {'useBalance': useCredit > 0, 'simulateFailure': true},
+      );
+      return _required(rentalId);
+    }
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/rentals/$rentalId/checkout',
+      data: {'useBalance': useCredit > 0},
     );
-    return _required(rentalId);
+    final checkout = res.data!;
+    if (checkout['next'] != 'REQUIRES_CARD') return _required(rentalId);
+
+    await cardSheet.collect(
+      publishableKey: ApiJson.text(checkout['publishableKey']),
+      clientSecret: ApiJson.text(checkout['clientSecret']),
+    );
+    return _awaitConfirmation(rentalId);
   });
+
+  /// Stripe confirma el cobro al backend por webhook; se consulta la renta
+  /// hasta que deje de estar APROBADA o se agote el tiempo.
+  Future<Rental> _awaitConfirmation(String rentalId) async {
+    final deadline = DateTime.now().add(confirmTimeout);
+    while (true) {
+      final rental = await _required(rentalId);
+      if (rental.status != RentalStatus.approved) return rental;
+      if (DateTime.now().isAfter(deadline)) throw const PaymentProcessing();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+    }
+  }
 
   @override
   Future<Rental> cancel({required String rentalId}) => _guard(() async {
@@ -426,6 +464,9 @@ class ApiRentalRepository implements RentalRepository {
       'DATE_OVERLAP' => const DateOverlap(),
       'INVALID_DATE_RANGE' => const InvalidDateRange(),
       'PAYMENT_FAILED' => const PaymentFailed(),
+      'PAYMENT_PROVIDER_ERROR' ||
+      'CARD_PAYMENT_REQUIRED' ||
+      'AMOUNT_BELOW_MINIMUM' => RentalServiceError(message),
       'INSUFFICIENT_BALANCE' => InsufficientCredit(message),
       'RENTER_PERMISSION_REQUIRED' ||
       'OWN_LISTING' ||

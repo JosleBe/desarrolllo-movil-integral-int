@@ -34,3 +34,6 @@ build/
 
 ### Imágenes subidas en desarrollo (almacenamiento local) ###
 data/
+
+### Secretos locales (llaves de Stripe, etc.) ###
+config/

@@ -1,0 +1,80 @@
+# Producción de SRUU. Todo sale de ./.env (copia .env.prod.example, ignorado por git).
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml logs -f backend
+# Si falta una variable obligatoria, compose se detiene y dice cuál.
+# Diferencias con docker-compose.yml (desarrollo): sin cuentas demo, sin Mailpit,
+# sin pago simulado, la base de datos no se publica y no hay valores por defecto
+# para secretos.
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sruu
+      POSTGRES_USER: ${SRUU_DB_USER:?Define SRUU_DB_USER en .env}
+      POSTGRES_PASSWORD: ${SRUU_DB_PASSWORD:?Define SRUU_DB_PASSWORD en .env}
+    # Sin "ports": solo el backend la alcanza por la red interna de Docker.
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d sruu"]
+      interval: 5s
+      retries: 10
+
+  storage:
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${SRUU_S3_ACCESS_KEY:?Define SRUU_S3_ACCESS_KEY en .env}
+      RUSTFS_SECRET_KEY: ${SRUU_S3_SECRET_KEY:?Define SRUU_S3_SECRET_KEY en .env}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      - "9000:9000" # la app descarga las imágenes publicadas desde aquí
+    volumes:
+      - storage-data:/data
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    environment:
+      SRUU_DB_URL: jdbc:postgresql://db:5432/sruu
+      SRUU_DB_USER: ${SRUU_DB_USER}
+      SRUU_DB_PASSWORD: ${SRUU_DB_PASSWORD}
+
+      SRUU_JWT_SECRET: ${SRUU_JWT_SECRET:?Define SRUU_JWT_SECRET en .env (openssl rand -base64 48)}
+      SRUU_SEED_DEMO: "false"
+      SRUU_CORS_ORIGINS: ${SRUU_CORS_ORIGINS:-}
+
+      # Correo real (verificación de cuenta y recuperación de contraseña).
+      SRUU_MAIL_HOST: ${SRUU_MAIL_HOST:?Define SRUU_MAIL_HOST en .env}
+      SRUU_MAIL_PORT: ${SRUU_MAIL_PORT:-587}
+      SRUU_MAIL_USER: ${SRUU_MAIL_USER:?Define SRUU_MAIL_USER en .env}
+      SRUU_MAIL_PASSWORD: ${SRUU_MAIL_PASSWORD:?Define SRUU_MAIL_PASSWORD en .env}
+      SRUU_MAIL_AUTH: "true"
+      SRUU_MAIL_STARTTLS: "true"
+      SRUU_MAIL_FROM: ${SRUU_MAIL_FROM:?Define SRUU_MAIL_FROM en .env}
+
+      SRUU_STORAGE_TYPE: s3
+      SRUU_S3_ENDPOINT: http://storage:9000
+      SRUU_S3_ACCESS_KEY: ${SRUU_S3_ACCESS_KEY}
+      SRUU_S3_SECRET_KEY: ${SRUU_S3_SECRET_KEY}
+      SRUU_S3_PUBLIC_URL: ${SRUU_S3_PUBLIC_URL:?Define SRUU_S3_PUBLIC_URL en .env}
+
+      # Pagos (HU-14): solo Stripe; el rechazo simulado queda apagado.
+      SRUU_PAYMENTS_PROVIDER: stripe
+      SRUU_ALLOW_SIMULATED_FAILURE: "false"
+      SRUU_STRIPE_SECRET_KEY: ${SRUU_STRIPE_SECRET_KEY:?Define SRUU_STRIPE_SECRET_KEY en .env}
+      SRUU_STRIPE_PUBLISHABLE_KEY: ${SRUU_STRIPE_PUBLISHABLE_KEY:?Define SRUU_STRIPE_PUBLISHABLE_KEY en .env}
+      SRUU_STRIPE_WEBHOOK_SECRET: ${SRUU_STRIPE_WEBHOOK_SECRET:?Define SRUU_STRIPE_WEBHOOK_SECRET en .env}
+    ports:
+      - "8085:8085" # 8080 lo usa Jenkins
+
+volumes:
+  db-data:
+  storage-data:

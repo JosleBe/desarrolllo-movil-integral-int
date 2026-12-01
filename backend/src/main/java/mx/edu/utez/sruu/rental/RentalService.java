@@ -15,6 +15,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,8 @@ public class RentalService {
     /** El QR de devolución se acepta hasta 7 días después del vencimiento (HU-39). */
     static final Duration RETURN_GRACE = Duration.ofDays(7);
 
+    private static final Logger log = LoggerFactory.getLogger(RentalService.class);
+
     private final RentalRepository rentals;
     private final ListingRepository listings;
     private final BalanceService balances;
@@ -56,6 +60,7 @@ public class RentalService {
     private final RentalHistory history;
     private final QrSigner signer;
     private final PaymentGateway gateway;
+    private final StripePayments stripe;
     private final Clock clock;
 
     public RentalService(
@@ -69,6 +74,7 @@ public class RentalService {
             RentalHistory history,
             QrSigner signer,
             PaymentGateway gateway,
+            StripePayments stripe,
             Clock clock) {
         this.rentals = rentals;
         this.listings = listings;
@@ -80,6 +86,7 @@ public class RentalService {
         this.history = history;
         this.signer = signer;
         this.gateway = gateway;
+        this.stripe = stripe;
         this.clock = clock;
     }
 
@@ -243,6 +250,100 @@ public class RentalService {
 
     @Transactional
     public PayResponse pay(UUID actorId, UUID rentalId, boolean useBalance, boolean simulateFailure) {
+        final Rental rental = payable(actorId, rentalId);
+        final BigDecimal price = rental.getPaymentAmount();
+        final BigDecimal available = balances.currentBalance(actorId);
+        final BigDecimal balanceUsed = useBalance ? available.min(price) : BigDecimal.ZERO;
+        final BigDecimal toCharge = price.subtract(balanceUsed);
+        if (stripe.enabled() && toCharge.signum() > 0) {
+            // Con Stripe activo el cobro con tarjeta solo se confirma por webhook.
+            throw new ApiException(HttpStatus.CONFLICT, "CARD_PAYMENT_REQUIRED",
+                    "Esta renta se paga con tarjeta.");
+        }
+        final PaymentGateway.Charge charge;
+        try {
+            charge = gateway.charge(rentalId, toCharge,
+                    "Renta de " + rental.getListingTitle(), simulateFailure);
+        } catch (PaymentGateway.Declined e) {
+            // HU-14: si el pago falla, la renta sigue sin confirmar y se reintenta.
+            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "PAYMENT_FAILED",
+                    "El pago no se pudo procesar. Intenta de nuevo.");
+        }
+        return finalizePayment(rental, actorId, charge.reference(), price, balanceUsed, available);
+    }
+
+    /**
+     * HU-14: inicia el pago. Si el saldo a favor cubre todo, o la pasarela es
+     * la simulada, la renta queda pagada de inmediato; con Stripe devuelve el
+     * {@code clientSecret} para que la app capture la tarjeta.
+     */
+    @Transactional
+    public CheckoutResponse checkout(UUID actorId, UUID rentalId, boolean useBalance) {
+        if (!stripe.enabled()) {
+            return CheckoutResponse.paid(pay(actorId, rentalId, useBalance, false));
+        }
+        final Rental rental = payable(actorId, rentalId);
+        final BigDecimal price = rental.getPaymentAmount();
+        final BigDecimal available = balances.currentBalance(actorId);
+        BigDecimal balanceUsed = useBalance ? available.min(price) : BigDecimal.ZERO;
+        BigDecimal toCharge = price.subtract(balanceUsed);
+        if (toCharge.signum() == 0) {
+            return CheckoutResponse.paid(pay(actorId, rentalId, true, false));
+        }
+        if (toCharge.compareTo(StripePayments.MIN_AMOUNT) < 0) {
+            if (price.compareTo(StripePayments.MIN_AMOUNT) < 0) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "AMOUNT_BELOW_MINIMUM",
+                        "El pago con tarjeta debe ser de al menos $10 MXN.");
+            }
+            // Stripe no cobra menos de $10: se usa un poco menos de saldo a favor.
+            toCharge = StripePayments.MIN_AMOUNT;
+            balanceUsed = price.subtract(toCharge);
+        }
+        final var intent = stripe.intentFor(rentalId, actorId, rental.getPaymentIntentId(),
+                toCharge, balanceUsed, "Renta de " + rental.getListingTitle());
+        rental.attachPaymentIntent(intent.getId());
+        return CheckoutResponse.card(intent.getClientSecret(), stripe.publishableKey(),
+                toCharge, balanceUsed);
+    }
+
+    /** HU-14: Stripe confirmó el cobro (webhook). Idempotente. */
+    @Transactional
+    public void completeCardPayment(
+            UUID rentalId, String intentId, BigDecimal amountReceived, BigDecimal balanceUsed) {
+        final Rental rental = rentals.findById(rentalId).orElse(null);
+        if (rental == null || intentId.equals(rental.getPaymentReference())) {
+            return;
+        }
+        final UUID renterId = rental.getRenterId();
+        if (rental.getStatus() != Rental.Status.APPROVED) {
+            // Se cobró una renta que ya no admite pago (p. ej. se canceló mientras
+            // se pagaba): el dinero queda como saldo a favor del Rentador.
+            log.warn("Cobro {} recibido para la renta {} en estado {}; se abona como saldo",
+                    intentId, rentalId, rental.getStatus());
+            if (amountReceived.signum() > 0) {
+                balances.credit(renterId, rentalId, amountReceived,
+                        "Pago recibido de una renta no vigente: " + rental.getListingTitle());
+            }
+            return;
+        }
+        final BigDecimal available = balances.currentBalance(renterId);
+        final BigDecimal used = balanceUsed.max(BigDecimal.ZERO).min(available);
+        finalizePayment(rental, renterId, intentId, rental.getPaymentAmount(), used, available);
+    }
+
+    /** HU-14: Stripe rechazó el cobro; la renta sigue aprobada y se puede reintentar. */
+    @Transactional
+    public void cardPaymentFailed(UUID rentalId, String intentId) {
+        rentals.findById(rentalId)
+                .filter(r -> r.getStatus() == Rental.Status.APPROVED)
+                .filter(r -> intentId.equals(r.getPaymentIntentId()))
+                .ifPresent(r -> notifications.notifyUser(r.getRenterId(), "Pago rechazado",
+                        "No se pudo cobrar la renta de \"" + r.getListingTitle()
+                                + "\". Intenta de nuevo con otra tarjeta.",
+                        NotificationType.PAYMENT, "RENTAL", rentalId));
+    }
+
+    private Rental payable(UUID actorId, UUID rentalId) {
         final Rental rental = load(rentalId);
         if (rental.getRenterId() == null || !rental.getRenterId().equals(actorId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
@@ -256,25 +357,19 @@ public class RentalService {
             throw new ApiException(HttpStatus.CONFLICT, "RENTAL_NOT_PAYABLE",
                     "Esta renta ya no admite pagos.");
         }
-        final BigDecimal price = rental.getPaymentAmount();
-        final BigDecimal available = balances.currentBalance(actorId);
-        final BigDecimal balanceUsed = useBalance ? available.min(price) : BigDecimal.ZERO;
-        final PaymentGateway.Charge charge;
-        try {
-            charge = gateway.charge(rentalId, price.subtract(balanceUsed),
-                    "Renta de " + rental.getListingTitle(), simulateFailure);
-        } catch (PaymentGateway.Declined e) {
-            // HU-14: si el pago falla, la renta sigue sin confirmar y se reintenta.
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "PAYMENT_FAILED",
-                    "El pago no se pudo procesar. Intenta de nuevo.");
-        }
+        return rental;
+    }
+
+    private PayResponse finalizePayment(
+            Rental rental, UUID actorId, String reference, BigDecimal price,
+            BigDecimal balanceUsed, BigDecimal available) {
+        final UUID rentalId = rental.getId();
         if (balanceUsed.signum() > 0) {
             balances.debit(actorId, rentalId, balanceUsed,
                     "Pago de la renta " + rental.getListingTitle());
         }
         final Instant now = clock.instant();
         final UUID token = UUID.randomUUID();
-        final String reference = charge.reference();
         rental.markPaid(token);
         history.record(rental, actorId, "Ref. " + reference);
         rental.confirmPayment(reference, now, token,
