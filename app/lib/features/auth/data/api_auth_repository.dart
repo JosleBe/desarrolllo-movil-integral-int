@@ -124,6 +124,7 @@ class ApiAuthRepository implements AuthRepository {
     required String userId,
     required ManagedPermission permission,
     required bool active,
+    String? reason,
   }) => _guard(() async {
     final res = await _dio.patch<Map<String, dynamic>>(
       '/admin/users/$userId/permissions',
@@ -133,6 +134,7 @@ class ApiAuthRepository implements AuthRepository {
           ManagedPermission.seller => 'SELLER',
         },
         'active': active,
+        'reason': ?reason,
       },
     );
     return userFromJson(res.data!);
@@ -270,7 +272,9 @@ class ApiAuthRepository implements AuthRepository {
         message: json['message'] as String? ?? '',
         createdAt: DateTime.parse(json['createdAt'] as String),
         type: _notificationType(json['type'] as String?),
-        rentalId: json['rentalId']?.toString(),
+        rentalId:
+            json['rentalId']?.toString() ??
+            (json['targetType'] == 'RENTAL' ? json['targetId']?.toString() : null),
         isRead: json['read'] as bool? ?? false,
       );
 
@@ -280,6 +284,14 @@ class ApiAuthRepository implements AuthRepository {
       'ACCOUNT' || 'CUENTA' => NotificationType.account,
       'MODERATION' || 'MODERACION' => NotificationType.moderation,
       'MESSAGE' || 'MENSAJE' => NotificationType.message,
+      'APPROVED' => NotificationType.approved,
+      'REJECTED' => NotificationType.rejected,
+      'PAYMENT' => NotificationType.payment,
+      'RETURN' => NotificationType.returned,
+      'CREDIT' => NotificationType.credit,
+      'LATE_FEE' => NotificationType.lateFee,
+      'RENTAL_REQUEST' || 'RENTAL_UPDATE' || 'INCIDENT' => NotificationType.rental,
+      'REVIEW' || 'REVIEW_REPLY' || 'REPORT_CREATED' => NotificationType.system,
       _ => NotificationType.system,
     };
   }

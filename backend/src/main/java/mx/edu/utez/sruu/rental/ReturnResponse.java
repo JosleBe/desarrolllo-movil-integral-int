@@ -11,7 +11,7 @@ public record ReturnResponse(
         Instant dueAt,
         Instant returnedAt) {
 
-    static ReturnResponse of(Rental rental) {
+    public static ReturnResponse of(Rental rental) {
         return new ReturnResponse(
                 rental.getId(),
                 rental.getStatus(),

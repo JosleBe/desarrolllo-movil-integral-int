@@ -8,23 +8,26 @@ import '../domain/qr_validation.dart';
 /// vigencia/un-solo-uso. Devuelve [QrValid] con la renta o [QrRejected]
 /// con el motivo. La firma aquí es simulada; el backend usaría
 /// criptografía real (RNF-05).
-class QrValidator {
+class QrValidator implements QrValidationService {
   QrValidator(this._rentals);
 
   final RentalRepository _rentals;
 
   /// Fase esperada en el escaneo de entrega (HU-20).
+  @override
   Future<QrValidationResult> validateForPickup(String rawPayload) {
     return _validate(rawPayload, QrPhase.pickup);
   }
 
   /// Fase esperada en el escaneo de devolución (HU-21).
+  @override
   Future<QrValidationResult> validateForReturn(String rawPayload) {
     return _validate(rawPayload, QrPhase.returnItem);
   }
 
   /// Acepta el QR de cualquier fase: lo usa la pantalla de escaneo para
   /// decidir la acción según la fase del boleto.
+  @override
   Future<QrValidationResult> validateAny(String rawPayload) {
     final parts = rawPayload.trim().split('|');
     final phase = parts.length == 4

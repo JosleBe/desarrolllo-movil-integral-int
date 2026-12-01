@@ -10,5 +10,8 @@ public enum NotificationType {
     LATE_FEE,
     REVIEW,
     REVIEW_REPLY,
-    REPORT_CREATED
+    REPORT_CREATED,
+    RENTAL_REQUEST,
+    RENTAL_UPDATE,
+    INCIDENT
 }

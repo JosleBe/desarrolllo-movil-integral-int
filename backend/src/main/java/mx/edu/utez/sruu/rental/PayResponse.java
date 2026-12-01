@@ -5,10 +5,17 @@ import java.math.BigDecimal;
 public record PayResponse(
         BigDecimal amountCharged,
         BigDecimal balanceUsed,
-        BigDecimal remainingBalance) {
+        BigDecimal remainingBalance,
+        String paymentReference,
+        Rental.Status status) {
 
     static PayResponse of(
-            BigDecimal amountCharged, BigDecimal balanceUsed, BigDecimal remainingBalance) {
-        return new PayResponse(amountCharged, balanceUsed, remainingBalance);
+            BigDecimal amountCharged,
+            BigDecimal balanceUsed,
+            BigDecimal remainingBalance,
+            String paymentReference,
+            Rental.Status status) {
+        return new PayResponse(amountCharged, balanceUsed, remainingBalance, paymentReference,
+                status);
     }
 }

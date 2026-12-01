@@ -22,7 +22,8 @@ import mx.edu.utez.sruu.user.UserService;
 public class ChatService {
 
     private static final List<String> ACTIVE_STATUSES = List.of(
-            "REQUESTED", "PAID", "CONFIRMED", "IN_RECEPTION", "DELIVERED", "ON_RENT", "RETURNED");
+            "PENDING_APPROVAL", "APPROVED", "REQUESTED", "PAID", "CONFIRMED", "IN_RECEPTION",
+            "DELIVERED", "ON_RENT", "RETURNED");
 
     private final ChatConversationRepository conversations;
     private final ChatMessageRepository messages;

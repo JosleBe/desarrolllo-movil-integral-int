@@ -392,7 +392,10 @@ class _DeliverActionState extends ConsumerState<_DeliverAction>
   Widget build(BuildContext context) {
     final token = widget.scannedToken;
     final pickupToken = widget.rental.ticket?.token;
-    final canDeliver = token != null && token == pickupToken;
+    // Con la API la Recepción no conoce el boleto: el servidor valida el
+    // QR escaneado al entregar (RN-05). En el mock se compara localmente.
+    final canDeliver =
+        token != null && (pickupToken == null || token == pickupToken);
 
     return _ActionCard(
       title: 'Entregar al Rentador',

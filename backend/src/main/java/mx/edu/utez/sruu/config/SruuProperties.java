@@ -12,7 +12,8 @@ public record SruuProperties(
         String mailFrom,
         Cors cors,
         boolean seedDemo,
-        PasswordReset passwordReset) {
+        PasswordReset passwordReset,
+        Storage storage) {
 
     public record Jwt(String secret, Duration ttl) {}
 
@@ -21,4 +22,16 @@ public record SruuProperties(
     public record PasswordReset(Duration ttl) {}
 
     public record Cors(List<String> allowedOriginPatterns) {}
+
+    /**
+     * HU-09 / RNF-06: dónde se guardan las imágenes. {@code local} usa disco y las
+     * sirve en {@code /media/**}; {@code s3} usa un almacenamiento compatible con
+     * S3 (MinIO en desarrollo, un bucket en la nube en producción).
+     */
+    public record Storage(String type, String localDir, S3 s3) {
+
+        public record S3(
+                String endpoint, String region, String bucket, String accessKey,
+                String secretKey, String publicUrl) {}
+    }
 }

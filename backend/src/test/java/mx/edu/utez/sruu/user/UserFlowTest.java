@@ -157,8 +157,9 @@ class UserFlowTest {
         void reactivarDevuelveElPermiso() throws Exception {
             signedIn("leo@utez.edu.mx", true, false, false);
             final String admin = signedIn("admin@utez.edu.mx", false, false, true);
+            // HU-25: la reactivación queda registrada con su motivo.
             patchJson("/admin/users/" + idOf("leo@utez.edu.mx") + "/permissions", admin,
-                    "{\"permission\":\"SELLER\",\"active\":true}")
+                    "{\"permission\":\"SELLER\",\"active\":true,\"reason\":\"Sanción cumplida\"}")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.permissions.seller").value(true))
                     .andExpect(jsonPath("$.permissions.renter").value(true));

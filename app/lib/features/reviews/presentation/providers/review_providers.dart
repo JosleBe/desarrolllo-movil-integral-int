@@ -1,14 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../rentals/domain/rental.dart';
+import '../../data/api_review_repository.dart';
 import '../../data/mock_review_repository.dart';
 import '../../domain/review.dart';
 import '../../domain/review_repository.dart';
 
-final reviewRepositoryProvider = Provider<ReviewRepository>(
-  (ref) => MockReviewRepository(),
-);
+final reviewRepositoryProvider = Provider<ReviewRepository>((ref) {
+  if (Env.useApi) return ApiReviewRepository(ref.watch(dioProvider));
+  return MockReviewRepository();
+});
 
 final listingReviewsProvider = FutureProvider.family<List<Review>, String>((
   ref,

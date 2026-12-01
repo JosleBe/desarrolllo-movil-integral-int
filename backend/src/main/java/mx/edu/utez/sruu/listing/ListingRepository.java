@@ -1,6 +1,7 @@
 package mx.edu.utez.sruu.listing;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,4 +41,10 @@ public interface ListingRepository extends JpaRepository<Listing, UUID> {
             String q);
 
     long countByCategoryAndStatus(String category, ListingStatus status);
+
+    @Query("select l from Listing l where l.owner.id = :ownerId "
+            + "and l.status in :statuses order by l.title")
+    List<Listing> findMine(UUID ownerId, Collection<ListingStatus> statuses);
+
+    List<Listing> findAllByOrderByTitleAsc();
 }

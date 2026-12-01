@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/network/connectivity_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../rentals/presentation/providers/rentals_providers.dart';
+import '../../data/api_category_repository.dart';
+import '../../data/api_listing_repository.dart';
 import '../../data/mock_category_repository.dart';
 import '../../data/mock_listing_repository.dart';
 import '../../domain/catalog_enums.dart';
@@ -13,16 +17,16 @@ import '../../domain/category_repository.dart';
 import '../../domain/listing.dart';
 import '../../domain/listing_repository.dart';
 
-/// Repositorio del catálogo (singleton en memoria).
-///
-/// Cuando exista el backend, basta cambiar esta línea por la
-/// implementación con Dio sin tocar la UI ni los controladores.
-final listingRepositoryProvider = Provider<ListingRepository>(
-  (ref) => MockListingRepository(),
-);
+final listingRepositoryProvider = Provider<ListingRepository>((ref) {
+  if (Env.useApi) {
+    return ApiListingRepository(ref.watch(dioProvider));
+  }
+  return MockListingRepository();
+});
 
 /// Categorías del catálogo y su conteo (HU-34/48).
 final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
+  if (Env.useApi) return ApiCategoryRepository(ref.watch(dioProvider));
   return MockCategoryRepository(ref.watch(listingRepositoryProvider));
 });
 

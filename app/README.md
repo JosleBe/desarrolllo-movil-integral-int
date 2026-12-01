@@ -19,7 +19,7 @@ flutter run --flavor dev --dart-define=AMBIENTE=dev
 cd .. && docker compose up -d --build
 flutter run -d chrome --web-port 8686 --dart-define=AMBIENTE=dev --dart-define=USE_API=true --dart-define=API_BASE_URL=http://localhost:8080/api
 ```
-Con `USE_API=true` la autenticación usa `ApiAuthRepository` (Dio + JWT). El código de verificación de 6 dígitos llega a Mailpit (http://localhost:8025). Las demás épicas siguen con sus mocks.
+Con `USE_API=true` toda la app usa el backend (Dio + JWT): autenticación, catálogo y fotos, rentas y pagos, boleto QR firmado, Recepción, incidencias, bitácora, permisos, reseñas, reportes, categorías, avisos y chat. El código de verificación de 6 dígitos llega a Mailpit (http://localhost:8025). Contrato: [`docs/api-rentas-recepcion.md`](docs/api-rentas-recepcion.md).
 
 ### Modo demo (sin backend)
 Sin `USE_API` (o con `USE_API=false`, como en `env/dev.example.json`) la app usa `MockAuthRepository` en memoria; así corren también las pruebas. Cuentas verificadas, iguales en el mock y en el backend: `demo@utez.edu.mx` / `demo1234` (todos los permisos), `laura@utez.edu.mx` / `laura1234`, `pedro@utez.edu.mx` / `pedro1234`. Con `AMBIENTE=dev` y el mock, la pantalla de verificación muestra y pre-rellena el código.

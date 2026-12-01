@@ -29,7 +29,8 @@ class _Account {
 /// igual que haría la implementación real, de modo que el resto de la app
 /// no note la diferencia cuando se conecte la API.
 class MockAuthRepository implements AuthRepository {
-  MockAuthRepository(this._tokenStorage) {
+  MockAuthRepository(this._tokenStorage, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now {
     // Cuenta de demostración ya verificada, para entrar directo en pruebas.
     // Credenciales: demo@utez.edu.mx / demo1234
     const demo = User(
@@ -90,9 +91,15 @@ class MockAuthRepository implements AuthRepository {
   }
 
   static const _domain = '@utez.edu.mx';
+
+  /// Vigencia del token de recuperación de contraseña (HU-28).
+  static const resetTokenTtl = Duration(minutes: 15);
   static const _networkDelay = Duration(milliseconds: 400);
 
   final TokenStorage _tokenStorage;
+
+  /// Reloj del mock; las pruebas lo sustituyen para simular vencimientos.
+  final DateTime Function() _now;
   final Map<String, _Account> _accounts = {};
 
   /// Correo del usuario con sesión activa en el mock (espejo del token).
@@ -257,6 +264,7 @@ class MockAuthRepository implements AuthRepository {
     required String userId,
     required ManagedPermission permission,
     required bool active,
+    String? reason,
   }) async {
     await Future<void>.delayed(_networkDelay);
     final account = _accounts.values.firstWhere(
@@ -282,7 +290,7 @@ class MockAuthRepository implements AuthRepository {
     if (account == null || account.deleted) return '';
     final token = _generateToken();
     account.resetToken = token;
-    account.resetExpiresAt = DateTime.now().add(const Duration(minutes: 15));
+    account.resetExpiresAt = _now().add(resetTokenTtl);
     return token;
   }
 
@@ -299,7 +307,7 @@ class MockAuthRepository implements AuthRepository {
         account.resetToken == null ||
         account.resetToken != token.trim() ||
         account.resetExpiresAt == null ||
-        DateTime.now().isAfter(account.resetExpiresAt!)) {
+        _now().isAfter(account.resetExpiresAt!)) {
       throw const InvalidResetToken();
     }
     _requireStrongPassword(newPassword);

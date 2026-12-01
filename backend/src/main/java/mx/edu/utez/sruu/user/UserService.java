@@ -79,4 +79,41 @@ public class UserService {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "No tienes permiso para esta acción.");
         }
     }
+
+    /** HU-05/13: rentar exige el permiso de Rentador activo. */
+    @Transactional(readOnly = true)
+    public User requireRenter(UUID userId) {
+        final User user = load(userId);
+        if (!user.isRenter()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "RENTER_PERMISSION_REQUIRED",
+                    "Necesitas el permiso de Rentador activo para rentar.");
+        }
+        return user;
+    }
+
+    /** Épica 4: las operaciones de Recepción exigen ese rol. */
+    @Transactional(readOnly = true)
+    public User requireReception(UUID userId) {
+        final User user = load(userId);
+        if (!user.isReception()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "RECEPTION_PERMISSION_REQUIRED",
+                    "Esta acción es exclusiva del personal de Recepción.");
+        }
+        return user;
+    }
+
+    @Transactional(readOnly = true)
+    public User find(UUID userId) {
+        return load(userId);
+    }
+
+    /** HU-05/06: publicar exige el permiso de Vendedor activo. */
+    public User requireSeller(UUID userId) {
+        final User user = load(userId);
+        if (!user.isSeller()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Necesitas el permiso de Vendedor para publicar.");
+        }
+        return user;
+    }
 }

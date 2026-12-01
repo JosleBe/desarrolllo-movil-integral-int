@@ -44,6 +44,16 @@ class ReviewController {
         return service.listByUser(id);
     }
 
+    @GetMapping("/listings/{id}/reviews")
+    List<ReviewResponse> byListing(@PathVariable UUID id) {
+        return service.listByListing(id);
+    }
+
+    @GetMapping("/rentals/{id}/review")
+    ReviewResponse byRental(@PathVariable UUID id) {
+        return service.byRental(id);
+    }
+
     @PostMapping("/reviews/{id}/reply")
     ReviewResponse reply(
             @AuthenticationPrincipal Jwt jwt,

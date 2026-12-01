@@ -10,9 +10,21 @@ public record ReviewResponse(
         int rating,
         String comment,
         Instant createdAt,
-        String reply) {
+        String reply,
+        UUID reviewerId,
+        UUID sellerId,
+        String sellerName,
+        UUID listingId,
+        String listingTitle,
+        Instant repliedAt) {
 
-    static ReviewResponse of(Review review, String reviewerName, String reply) {
+    static ReviewResponse of(
+            Review review,
+            String reviewerName,
+            String reply,
+            String sellerName,
+            String listingTitle,
+            Instant repliedAt) {
         return new ReviewResponse(
                 review.getId(),
                 review.getRentalId(),
@@ -20,6 +32,12 @@ public record ReviewResponse(
                 review.getRating(),
                 review.getComment(),
                 review.getCreatedAt(),
-                reply);
+                reply,
+                review.getReviewerId(),
+                review.getSellerId(),
+                sellerName,
+                review.getListingId(),
+                listingTitle,
+                repliedAt);
     }
 }

@@ -1,15 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../admin/domain/audit_entry.dart';
 import '../../../admin/presentation/providers/admin_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../data/api_report_repository.dart';
 import '../../data/mock_report_repository.dart';
 import '../../domain/report.dart';
 import '../../domain/report_repository.dart';
 
-final reportRepositoryProvider = Provider<ReportRepository>(
-  (ref) => MockReportRepository(),
-);
+final reportRepositoryProvider = Provider<ReportRepository>((ref) {
+  if (Env.useApi) return ApiReportRepository(ref.watch(dioProvider));
+  return MockReportRepository();
+});
 
 final reportsProvider = FutureProvider<List<Report>>((ref) {
   return ref.watch(reportRepositoryProvider).listAll();

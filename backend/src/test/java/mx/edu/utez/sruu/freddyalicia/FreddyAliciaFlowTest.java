@@ -105,7 +105,9 @@ class FreddyAliciaFlowTest {
         final String renter = registerAndVerify("rentadoralicia@utez.edu.mx");
         final String admin = registerAndVerify("adminfreddy@utez.edu.mx");
         jdbc.update("update users set perm_seller = true where email = ?", seller);
-        jdbc.update("update users set perm_admin = true where email = ?", admin);
+        // El administrador también opera Recepción para registrar devoluciones (HU-21).
+        jdbc.update("update users set perm_admin = true, perm_reception = true where email = ?",
+                admin);
         return new String[] {login(seller), login(renter), login(admin)};
     }
 
@@ -155,7 +157,7 @@ class FreddyAliciaFlowTest {
             final UUID rental = seedRental(
                     listing, sellerId, renterId, "ON_RENT", "40.00", "2026-10-31T16:00:00Z");
 
-            final String response = body(authPost("/rentals/" + rental + "/return", tokens[1],
+            final String response = body(authPost("/rentals/" + rental + "/return", tokens[2],
                     "{\"returnedAt\":\"2026-11-03T16:00:00Z\"}")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("RETURNED"))
@@ -191,10 +193,11 @@ class FreddyAliciaFlowTest {
             final UUID rental = seedRental(
                     listing, sellerId, renterId, "ON_RENT", "40.00", "2026-11-05T16:00:00Z");
 
-            authPost("/rentals/" + rental + "/return", tokens[1],
+            // HU-21: la devolución queda DEVUELTA; FINALIZADA llega al retornar al Vendedor.
+            authPost("/rentals/" + rental + "/return", tokens[2],
                     "{\"returnedAt\":\"2026-11-03T16:00:00Z\"}")
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("COMPLETED"))
+                    .andExpect(jsonPath("$.status").value("RETURNED"))
                     .andExpect(jsonPath("$.lateFee").value(0));
 
             final String notices = body(authGet("/notifications", tokens[1]));
@@ -215,8 +218,9 @@ class FreddyAliciaFlowTest {
             final UUID listing = seedListing(sellerId, "Calculadora cancelada", "0");
             final UUID cancelled = seedRental(
                     listing, sellerId, renterId, "PAID", "80.00", "2026-11-10T16:00:00Z");
+            // HU-38: solo una solicitud aprobada se puede pagar.
             final UUID payable = seedRental(
-                    listing, sellerId, renterId, "PAID", "30.00", "2026-11-10T16:00:00Z");
+                    listing, sellerId, renterId, "APPROVED", "30.00", "2026-11-10T16:00:00Z");
 
             authPost("/rentals/" + cancelled + "/cancel-by-seller", tokens[0],
                     "{\"reason\":\"El artículo no está disponible\"}")
@@ -249,7 +253,7 @@ class FreddyAliciaFlowTest {
             authGet("/rentals/" + payable, tokens[1])
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.creditApplied").value(true))
-                    .andExpect(jsonPath("$.status").value("PAID"));
+                    .andExpect(jsonPath("$.status").value("CONFIRMED"));
 
             final String audit = body(authGet("/admin/audit?action=CREDIT_USED", tokens[2]));
             assertThat(JsonPath.<List<String>>read(audit, "$[*].action"))

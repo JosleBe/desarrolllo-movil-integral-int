@@ -20,13 +20,13 @@ abstract final class AppRoutes {
   static const users = '/users';
   static const rentals = '/rentals';
 
-  /// Ruta de una conversaci��n por id.
+  /// Ruta de una conversación por id.
   static String chat(String id) => '$chats/$id';
 
-  /// Ruta de detalle de una publicaci��n por id.
+  /// Ruta de detalle de una publicación por id.
   static String listingDetail(String id) => '$listing/$id';
 
-  /// Ruta del perfil p��blico de un usuario por id.
+  /// Ruta del perfil público de un usuario por id.
   static String userProfile(String id) => '$users/$id';
 
   /// Ruta del detalle de una renta por id (HU-52).

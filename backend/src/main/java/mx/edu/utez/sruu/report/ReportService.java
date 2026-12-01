@@ -40,6 +40,12 @@ public class ReportService {
     @Transactional
     public ReportResponse create(
             UUID actorId, ReportType type, UUID targetId, String reason) {
+        return create(actorId, type, targetId, null, reason);
+    }
+
+    @Transactional
+    public ReportResponse create(
+            UUID actorId, ReportType type, UUID targetId, String targetLabel, String reason) {
         if (targetId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "TARGET_REQUIRED",
                     "Indica el objetivo del reporte.");
@@ -49,8 +55,10 @@ public class ReportService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "REASON_REQUIRED",
                     "Indica el motivo del reporte.");
         }
+        final String label = targetLabel == null || targetLabel.isBlank()
+                ? null : targetLabel.trim();
         final Report report = reports.save(Report.issue(
-                actorId, type, targetId, trimmed, clock.instant()));
+                actorId, type, targetId, label, trimmed, clock.instant()));
         audit.record(actorId, AuditAction.REPORT_CREATED, "REPORT", report.getId().toString(),
                 null, ReportStatus.PENDING.name(), trimmed);
         notifications.notifyAdmins(
@@ -59,13 +67,17 @@ public class ReportService {
                 NotificationType.REPORT_CREATED,
                 "REPORT",
                 report.getId());
-        return ReportResponse.of(report);
+        return response(report);
     }
 
     @Transactional(readOnly = true)
     public List<ReportResponse> list(UUID adminId) {
         userService.requireAdmin(adminId);
-        return reports.findAllByOrderByCreatedAtDesc().stream().map(ReportResponse::of).toList();
+        return reports.findAllByOrderByCreatedAtDesc().stream().map(this::response).toList();
+    }
+
+    private ReportResponse response(Report report) {
+        return ReportResponse.of(report, userService.displayName(report.getReporterId()));
     }
 
     @Transactional
@@ -81,6 +93,6 @@ public class ReportService {
         report.resolve(status, clock.instant());
         audit.record(adminId, AuditAction.REPORT_RESOLVED, "REPORT", reportId.toString(),
                 previous.name(), status.name(), null);
-        return ReportResponse.of(report);
+        return response(report);
     }
 }

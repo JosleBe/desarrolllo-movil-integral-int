@@ -68,6 +68,7 @@ abstract interface class AuthRepository {
     required String userId,
     required ManagedPermission permission,
     required bool active,
+    String? reason,
   });
 
   // --- Seguridad y ciclo de vida de la cuenta (HU-28 a HU-31) -----------

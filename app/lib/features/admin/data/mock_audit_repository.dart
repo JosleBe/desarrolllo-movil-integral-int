@@ -65,5 +65,6 @@ class MockAuditRepository implements AuditRepository {
   }
 
   /// Genera un id para una entrada nueva creada desde fuera (controllers).
+  @override
   String generateId() => _nextId();
 }

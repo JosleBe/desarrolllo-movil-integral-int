@@ -29,6 +29,24 @@ class SellerPermissionRequired extends CatalogException {
     : super('Necesitas el permiso de Vendedor activo para publicar');
 }
 
+/// Faltan datos obligatorios o un precio no es válido (HU-06, HU-08).
+class InvalidListingData extends CatalogException {
+  const InvalidListingData(super.message);
+}
+
+class CatalogNotFound extends CatalogException {
+  const CatalogNotFound() : super('La publicación ya no está disponible');
+}
+
+class CatalogNetworkError extends CatalogException {
+  const CatalogNetworkError()
+    : super('No pudimos conectar con el servidor. Intenta de nuevo.');
+}
+
+class CatalogFailure extends CatalogException {
+  const CatalogFailure(super.message);
+}
+
 /// Datos de entrada para crear o editar una publicación (HU-06, HU-08).
 class ListingDraft {
   const ListingDraft({
@@ -48,6 +66,34 @@ class ListingDraft {
   final List<PriceOption> prices;
   final List<String> imageUrls;
   final double lateFeePerDay;
+
+  /// Valida los campos obligatorios y los precios (HU-06, HU-08, HU-39).
+  /// Lanza [InvalidListingData] con un mensaje claro si algo falta.
+  void validate() {
+    if (title.trim().isEmpty || description.trim().isEmpty) {
+      throw const InvalidListingData(
+        'El nombre y la descripción son obligatorios',
+      );
+    }
+    if (prices.isEmpty) {
+      throw const InvalidListingData(
+        'Agrega al menos un periodo con su precio',
+      );
+    }
+    if (prices.any((p) => p.amount <= 0)) {
+      throw const InvalidListingData('Cada precio debe ser mayor a cero');
+    }
+    if (prices.map((p) => p.period).toSet().length != prices.length) {
+      throw const InvalidListingData(
+        'Cada periodo de renta solo puede tener un precio',
+      );
+    }
+    if (lateFeePerDay < 0) {
+      throw const InvalidListingData(
+        'El cargo por retraso no puede ser negativo',
+      );
+    }
+  }
 }
 
 /// Contrato del catálogo (capa domain).

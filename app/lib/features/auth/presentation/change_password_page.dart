@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/account_providers.dart';
+import '../domain/password_strength.dart';
 
 /// Cambio de contraseña desde el perfil (HU-29).
 class ChangePasswordPage extends ConsumerStatefulWidget {
@@ -30,17 +31,17 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await ref.read(accountActionsProvider).changePassword(
-        currentPassword: _currentController.text,
-        newPassword: _newController.text,
-      );
+      await ref
+          .read(accountActionsProvider)
+          .changePassword(
+            currentPassword: _currentController.text,
+            newPassword: _newController.text,
+          );
       if (!mounted) return;
       Navigator.of(context).pop();
       _show('Contraseña actualizada. Te enviamos un correo de notificación.');
     } on Exception catch (e) {
-      _show(
-        e.toString().replaceFirst('AuthException: ', ''),
-      );
+      _show(e.toString().replaceFirst('AuthException: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -83,13 +84,16 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                       controller: _newController,
                       obscureText: true,
                       enabled: !_busy,
+                      onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: 'Nueva contraseña',
-                        helperText: 'Mínimo 8 caracteres',
+                        helperText: 'De 8 a 72 caracteres',
                       ),
-                      validator: (value) => (value == null || value.length < 8)
-                          ? 'Mínimo 8 caracteres'
-                          : null,
+                      validator: PasswordRules.validate,
+                    ),
+                    const SizedBox(height: 8),
+                    _StrengthMeter(
+                      strength: PasswordStrength.of(_newController.text),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -114,6 +118,48 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Indicador de fuerza de la nueva contraseña (HU-29).
+class _StrengthMeter extends StatelessWidget {
+  const _StrengthMeter({required this.strength});
+
+  final PasswordStrength strength;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = switch (strength) {
+      PasswordStrength.invalid || PasswordStrength.weak => scheme.error,
+      PasswordStrength.medium => scheme.tertiary,
+      PasswordStrength.strong => scheme.primary,
+    };
+    return Semantics(
+      label: 'Fuerza de la contraseña: ${strength.label}',
+      child: Row(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: strength.progress,
+                minHeight: 6,
+                color: color,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            strength.label,
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: color),
+          ),
+        ],
       ),
     );
   }

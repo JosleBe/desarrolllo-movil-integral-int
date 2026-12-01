@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../auth/domain/auth_repository.dart';
 import '../../../auth/domain/user.dart';
 import '../../../auth/presentation/providers/account_providers.dart';
@@ -8,6 +10,8 @@ import '../../../catalog/domain/category.dart';
 import '../../../catalog/domain/listing.dart';
 import '../../../catalog/presentation/providers/catalog_providers.dart';
 import '../../../rentals/presentation/providers/rentals_providers.dart';
+import '../../data/api_audit_repository.dart';
+import '../../data/api_incidence_repository.dart';
 import '../../data/mock_audit_repository.dart';
 import '../../data/mock_incidence_repository.dart';
 import '../../domain/admin_repositories.dart';
@@ -18,11 +22,14 @@ import '../../domain/incidence.dart';
 // Repositorios (singletons en memoria)
 // ---------------------------------------------------------------------------
 
-final auditRepositoryProvider = Provider<MockAuditRepository>(
-  (ref) => MockAuditRepository(),
-);
+/// Bitácora: la del servidor con `USE_API`, si no la de memoria (HU-26).
+final auditRepositoryProvider = Provider<AuditRepository>((ref) {
+  if (Env.useApi) return ApiAuditRepository(ref.watch(dioProvider));
+  return MockAuditRepository();
+});
 
 final incidenceRepositoryProvider = Provider<IncidenceRepository>((ref) {
+  if (Env.useApi) return ApiIncidenceRepository(ref.watch(dioProvider));
   return MockIncidenceRepository(
     ref.watch(rentalRepositoryProvider),
     ref.watch(auditRepositoryProvider),
@@ -177,7 +184,12 @@ class AdminActions {
     if (reason.trim().isEmpty) throw const ReasonRequired();
     await _ref
         .read(authRepositoryProvider)
-        .setPermission(userId: user.id, permission: permission, active: false);
+        .setPermission(
+          userId: user.id,
+          permission: permission,
+          active: false,
+          reason: reason.trim(),
+        );
     await _recordPermissionChange(
       user: user,
       permission: permission,
@@ -204,7 +216,12 @@ class AdminActions {
     if (reason.trim().isEmpty) throw const ReasonRequired();
     await _ref
         .read(authRepositoryProvider)
-        .setPermission(userId: user.id, permission: permission, active: true);
+        .setPermission(
+          userId: user.id,
+          permission: permission,
+          active: true,
+          reason: reason.trim(),
+        );
     await _recordPermissionChange(
       user: user,
       permission: permission,
@@ -270,6 +287,11 @@ class AdminActions {
     String title,
     String reason,
   ) async {
+    // Con la API el servidor ya avisó al Vendedor con el motivo.
+    if (Env.useApi) {
+      _ref.invalidate(notificationsProvider);
+      return;
+    }
     try {
       await _ref
           .read(authRepositoryProvider)
@@ -424,6 +446,11 @@ class AdminActions {
     String title,
     String message,
   ) async {
+    // Con la API el servidor ya avisó al usuario con el motivo.
+    if (Env.useApi) {
+      _ref.invalidate(notificationsProvider);
+      return;
+    }
     try {
       await _ref
           .read(authRepositoryProvider)

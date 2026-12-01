@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/network/connectivity_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../data/api_rental_repository.dart';
 import '../../data/auth_notification_service.dart';
 import '../../data/mock_rental_repository.dart';
 import '../../domain/credit_balance.dart';
@@ -12,13 +15,15 @@ import '../../domain/rental_status.dart';
 import '../../domain/seller_earnings.dart';
 
 /// Repositorio de rentas (singleton en memoria).
-final rentalRepositoryProvider = Provider<RentalRepository>(
-  (ref) => MockRentalRepository(
+/// Repositorio de rentas: la API con `USE_API`, si no el mock en memoria.
+final rentalRepositoryProvider = Provider<RentalRepository>((ref) {
+  if (Env.useApi) return ApiRentalRepository(ref.watch(dioProvider));
+  return MockRentalRepository(
     notificationService: AuthNotificationService(
       ref.read(authRepositoryProvider),
     ),
-  ),
-);
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Listados

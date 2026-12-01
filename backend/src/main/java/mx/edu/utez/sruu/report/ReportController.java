@@ -22,7 +22,8 @@ class ReportController {
     record CreateReport(
             @NotNull ReportType type,
             @NotNull UUID targetId,
-            @NotBlank @Size(max = 2000) String reason) {}
+            @NotBlank @Size(max = 2000) String reason,
+            @Size(max = 200) String targetLabel) {}
 
     record ResolveReport(@NotNull ReportStatus status) {}
 
@@ -35,7 +36,8 @@ class ReportController {
     @PostMapping("/reports")
     ReportResponse create(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateReport body) {
-        return service.create(subject(jwt), body.type(), body.targetId(), body.reason());
+        return service.create(
+                subject(jwt), body.type(), body.targetId(), body.targetLabel(), body.reason());
     }
 
     @GetMapping("/admin/reports")

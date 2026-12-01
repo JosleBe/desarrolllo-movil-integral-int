@@ -5,11 +5,15 @@ import '../../../catalog/presentation/providers/catalog_providers.dart';
 import '../../../rentals/domain/rental.dart';
 import '../../../rentals/domain/rental_status.dart';
 import '../../../rentals/presentation/providers/rentals_providers.dart';
+import '../../../../core/config/env.dart';
+import '../../../../core/network/api_client.dart';
+import '../../data/api_qr_validator.dart';
 import '../../data/qr_validator.dart';
 import '../../domain/qr_validation.dart';
 
-/// Validador de QR de Recepción, construido sobre el repositorio de rentas.
-final qrValidatorProvider = Provider<QrValidator>((ref) {
+/// Validador de QR de Recepción: en el servidor con la API, local en el mock.
+final qrValidatorProvider = Provider<QrValidationService>((ref) {
+  if (Env.useApi) return ApiQrValidator(ref.watch(dioProvider));
   return QrValidator(ref.watch(rentalRepositoryProvider));
 });
 

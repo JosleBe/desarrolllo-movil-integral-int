@@ -1,5 +1,6 @@
 import '../../auth/domain/user.dart';
 import '../../rentals/domain/rental.dart';
+import '../../rentals/domain/rental_status.dart';
 import 'incidence.dart';
 
 class MetricsRange {
@@ -55,32 +56,41 @@ class DashboardMetrics {
       range?.start ?? anchor.subtract(const Duration(days: 29)),
     );
 
+    // Una renta cuenta el día en que se solicitó; los ingresos, el día en
+    // que se pagaron. Las rentas canceladas se reembolsan como saldo a
+    // favor (HU-40) y no son ingreso.
     final filteredRentals = rentals
-        .where((rental) => _inRange(rental.startDate, start, end))
+        .where((rental) => _inRange(_requestedAt(rental), start, end))
+        .toList(growable: false);
+    final paidRentals = rentals
+        .where(
+          (rental) =>
+              rental.payment != null &&
+              rental.status != RentalStatus.cancelled &&
+              _inRange(rental.payment!.paidAt, start, end),
+        )
         .toList(growable: false);
     final filteredIncidences = incidences
         .where((incidence) => _inRange(incidence.createdAt, start, end))
         .toList(growable: false);
 
-    final income = filteredRentals.fold<double>(
+    final income = paidRentals.fold<double>(
       0,
-      (sum, rental) => sum + (rental.payment?.amount ?? 0),
+      (sum, rental) => sum + rental.payment!.amount,
     );
 
     final dayCount = end.difference(start).inDays + 1;
     final trend = List<DashboardTrendPoint>.generate(dayCount, (index) {
       final date = start.add(Duration(days: index));
       final dayRentals = filteredRentals
-          .where((rental) => _sameDay(rental.startDate, date))
-          .toList(growable: false);
-      final dayIncome = filteredRentals.fold<double>(0, (sum, rental) {
-        final paidAt = rental.payment?.paidAt;
-        if (paidAt == null || !_sameDay(paidAt, date)) return sum;
-        return sum + rental.payment!.amount;
-      });
+          .where((rental) => _sameDay(_requestedAt(rental), date))
+          .length;
+      final dayIncome = paidRentals
+          .where((rental) => _sameDay(rental.payment!.paidAt, date))
+          .fold<double>(0, (sum, rental) => sum + rental.payment!.amount);
       return DashboardTrendPoint(
         date: date,
-        rentals: dayRentals.length,
+        rentals: dayRentals,
         income: dayIncome,
       );
     });
@@ -94,6 +104,11 @@ class DashboardMetrics {
       trend: trend,
     );
   }
+
+  /// Momento de la solicitud: el primer evento del historial o, en datos
+  /// sin historial, la fecha de inicio.
+  static DateTime _requestedAt(Rental rental) =>
+      rental.history.isEmpty ? rental.startDate : rental.history.first.at;
 
   static DateTime _day(DateTime value) =>
       DateTime(value.year, value.month, value.day);

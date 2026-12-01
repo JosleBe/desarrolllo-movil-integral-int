@@ -4,10 +4,33 @@ import '../domain/notification_service.dart';
 import '../domain/rental.dart';
 
 /// Guarda los avisos de cambios de renta en la cuenta del rentador (HU-52).
+///
+/// Los avisos son de mejor esfuerzo: si el destinatario no existe o el
+/// servicio falla, la transición de la renta ya se aplicó y no se revierte.
 class AuthNotificationService implements NotificationService {
   const AuthNotificationService(this._authRepository);
 
   final AuthRepository _authRepository;
+
+  Future<void> _deliver({
+    required String userId,
+    required Rental rental,
+    required String title,
+    required String message,
+    required NotificationType type,
+  }) async {
+    try {
+      await _authRepository.notifyUser(
+        userId: userId,
+        title: title,
+        message: message,
+        type: type,
+        rentalId: rental.id,
+      );
+    } on Exception {
+      // Un aviso fallido no debe romper el flujo de la renta.
+    }
+  }
 
   Future<void> _notify({
     required Rental rental,
@@ -15,12 +38,12 @@ class AuthNotificationService implements NotificationService {
     required String message,
     required NotificationType type,
   }) {
-    return _authRepository.notifyUser(
+    return _deliver(
       userId: rental.renterId,
+      rental: rental,
       title: title,
       message: message,
       type: type,
-      rentalId: rental.id,
     );
   }
 
@@ -97,12 +120,12 @@ class AuthNotificationService implements NotificationService {
     required String message,
     required NotificationType type,
   }) {
-    return _authRepository.notifyUser(
+    return _deliver(
       userId: userId,
+      rental: rental,
       title: title,
       message: message,
       type: type,
-      rentalId: rental.id,
     );
   }
 }

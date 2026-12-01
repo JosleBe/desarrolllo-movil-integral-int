@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Imágenes subidas en desarrollo (almacenamiento local) ###
+data/

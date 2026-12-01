@@ -14,6 +14,7 @@ import '../domain/rental_status.dart';
 import 'providers/rental_actions.dart';
 import 'providers/rentals_providers.dart';
 import 'widgets/rental_widgets.dart';
+import '../../../core/widgets/text_input_dialog.dart';
 
 /// Rentas de los artículos del Vendedor con filtro por estado (HU-12),
 /// aprobación o rechazo de solicitudes (HU-38) y cancelación de rentas
@@ -293,42 +294,20 @@ class _SellerRentalCard extends ConsumerWidget {
   }
 
   Future<void> _cancelPaid(BuildContext context, WidgetRef ref) async {
-    final reasonController = TextEditingController();
     final paid = rental.payment!.amount;
-    final confirmed = await showDialog<bool>(
+    final input = await showTextInputDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancelar renta pagada'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${rental.renterName} recibirá ${PriceFormat.money(paid)} '
-              'como saldo a favor y su boleto QR quedará invalidado.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(labelText: 'Motivo (opcional)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Volver'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Cancelar renta'),
-          ),
-        ],
+      title: 'Cancelar renta pagada',
+      message: Text(
+        '${rental.renterName} recibirá ${PriceFormat.money(paid)} '
+        'como saldo a favor y su boleto QR quedará invalidado.',
       ),
+      label: 'Motivo (opcional)',
+      cancelLabel: 'Volver',
+      confirmLabel: 'Cancelar renta',
     );
-    final reason = reasonController.text.trim();
-    reasonController.dispose();
-    if (confirmed != true || !context.mounted) return;
+    if (input == null || !context.mounted) return;
+    final reason = input.trim();
 
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -348,46 +327,19 @@ class _SellerRentalCard extends ConsumerWidget {
   }
 
   Future<void> _showRejectDialog(BuildContext context, WidgetRef ref) async {
-    final reasonController = TextEditingController();
-    final result = await showDialog<bool>(
+    final input = await showTextInputDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Rechazar solicitud'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('¿Deseas indicar un motivo opcional para el Rentador?'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'Motivo de rechazo (opcional)',
-              ),
-              maxLines: 2,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirmar rechazo'),
-          ),
-        ],
+      title: 'Rechazar solicitud',
+      message: const Text(
+        '¿Deseas indicar un motivo opcional para el Rentador?',
       ),
+      label: 'Motivo de rechazo (opcional)',
+      maxLines: 2,
+      confirmLabel: 'Confirmar rechazo',
+      destructive: true,
     );
-
-    final reason = reasonController.text.trim();
-    reasonController.dispose();
-    if (result != true || !context.mounted) return;
+    if (input == null || !context.mounted) return;
+    final reason = input.trim();
 
     final messenger = ScaffoldMessenger.of(context);
     try {

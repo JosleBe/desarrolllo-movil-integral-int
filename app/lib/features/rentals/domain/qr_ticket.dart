@@ -40,7 +40,12 @@ class QrTicket {
     required this.issuedAt,
     required this.expiresAt,
     this.used = false,
+    this.rawPayload,
   });
+
+  /// Payload firmado tal como lo emite el servidor (RNF-05). Si existe, es
+  /// lo que se codifica en el QR; el mock usa el formato local.
+  final String? rawPayload;
 
   /// Identificador único e irrepetible del boleto.
   final String token;
@@ -55,7 +60,7 @@ class QrTicket {
 
   /// Payload que se codifica dentro del QR. Incluye token y firma para que
   /// Recepción pueda validarlo (Épica 4).
-  String get payload => 'SRUU|$token|${phase.name}|$signature';
+  String get payload => rawPayload ?? 'SRUU|$token|${phase.name}|$signature';
 
   /// Estado de vigencia evaluado contra [now] (HU-17).
   QrState stateAt(DateTime now) {
@@ -74,6 +79,7 @@ class QrTicket {
       issuedAt: issuedAt,
       expiresAt: expiresAt,
       used: used ?? this.used,
+      rawPayload: rawPayload,
     );
   }
 }
