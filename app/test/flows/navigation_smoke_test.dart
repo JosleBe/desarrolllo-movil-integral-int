@@ -36,9 +36,9 @@ void main() {
     await loginAsDemo(tester);
     final destinations = find.byType(NavigationDestination);
     final count = tester.widgetList(destinations).length;
-    // demo tiene permisos de Rentador, Vendedor y Admin:
-    // Catálogo + Pedidos + Publicar + Rentas + Admin = 5 secciones.
-    expect(count, 5);
+    // demo tiene permisos de Rentador, Vendedor, Recepción y Admin:
+    // Catálogo + Pedidos + Vender + Gestión = 4 secciones.
+    expect(count, 4);
     for (var i = 0; i < count; i++) {
       await tester.tap(destinations.at(i));
       await tester.pumpAndSettle(const Duration(seconds: 1));
@@ -55,6 +55,9 @@ void main() {
   Future<void> abreSubpantallaAdmin(WidgetTester tester, String opcion) async {
     await loginAsDemo(tester);
     await tester.tap(find.byType(NavigationDestination).last);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    // Gestión agrupa Recepción y Administración en pestañas.
+    await tester.tap(find.text('Administración'));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     await tester.tap(find.text(opcion));
     await tester.pumpAndSettle(const Duration(seconds: 2));

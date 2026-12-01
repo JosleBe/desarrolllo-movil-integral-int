@@ -100,7 +100,10 @@ void main() {
         itemCondition: 'Buen estado',
         receivedBy: 'Recepción',
       );
-      await repo.deliverToRenter(rentalId: rental.id);
+      await repo.deliverToRenter(
+        rentalId: rental.id,
+        scannedToken: rental.ticket!.token,
+      );
 
       final returnedAt = rental.dueAt.add(const Duration(days: 2, hours: 1));
       final returned = await repo.registerReturn(
@@ -110,7 +113,7 @@ void main() {
         dailyLateFee: 10,
       );
 
-      expect(returned.status, RentalStatus.finished);
+      expect(returned.status, RentalStatus.returned);
       expect(returned.lateFee, 30);
       expect(returned.returnedAt, returnedAt);
       final notice = store
@@ -129,7 +132,10 @@ void main() {
         itemCondition: 'ok',
         receivedBy: 'Recepción',
       );
-      await repo.deliverToRenter(rentalId: rental.id);
+      await repo.deliverToRenter(
+        rentalId: rental.id,
+        scannedToken: rental.ticket!.token,
+      );
 
       final returned = await repo.registerReturn(
         rentalId: rental.id,

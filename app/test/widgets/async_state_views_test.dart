@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sruu/core/widgets/async_state_views.dart';
+import 'package:sruu/core/widgets/skeleton.dart';
 
 void main() {
   testWidgets('HU-50 muestra carga, error y vacío con el mismo estilo', (
@@ -17,7 +18,8 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // HU-50: skeleton mientras carga.
+    expect(find.byType(SkeletonList), findsOneWidget);
 
     await tester.pumpWidget(
       MaterialApp(

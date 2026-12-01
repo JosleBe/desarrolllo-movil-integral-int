@@ -44,8 +44,8 @@ void main() {
       (tester) async {
     await loginAsDemo(tester);
 
-    // Abre el primer artículo del catálogo (toca la tarjeta completa).
-    await tester.tap(find.byType(Card).first);
+    // Abre un artículo de otro vendedor (el propio no se puede rentar).
+    await tester.tap(find.text('Multímetro digital').first);
     // Espera a que termine la navegación y el FutureProvider del detalle.
     await tester.pumpAndSettle(const Duration(seconds: 2));
 

@@ -74,7 +74,10 @@ void main() {
         itemCondition: 'ok',
         receivedBy: 'Recepción',
       );
-      await repo.deliverToRenter(rentalId: rental.id);
+      await repo.deliverToRenter(
+        rentalId: rental.id,
+        scannedToken: rental.ticket!.token,
+      );
       final result = await validator.validateForPickup(payload);
       expect((result as QrRejected).reason, QrRejectionReason.alreadyUsed);
     });
@@ -97,7 +100,10 @@ void main() {
       final (rental, _) = await confirmedWithTicket();
       // Intentar entregar directo desde CONFIRMADA debe fallar.
       expect(
-        () => repo.deliverToRenter(rentalId: rental.id),
+        () => repo.deliverToRenter(
+        rentalId: rental.id,
+        scannedToken: rental.ticket!.token,
+      ),
         throwsA(isA<InvalidRentalTransition>()),
       );
     });
@@ -109,25 +115,48 @@ void main() {
         itemCondition: 'ok',
         receivedBy: 'Recepción',
       );
-      final delivered = await repo.deliverToRenter(rentalId: rental.id);
+      final delivered = await repo.deliverToRenter(
+        rentalId: rental.id,
+        scannedToken: rental.ticket!.token,
+      );
       expect(delivered.status, RentalStatus.onRent);
       expect(delivered.ticket!.used, isTrue);
       expect(delivered.ticket!.isValidAt(DateTime.now()), isFalse);
     });
 
-    test('registrar devolución pasa a FINALIZADA', () async {
+    test('devolución pasa a DEVUELTA y el retorno al vendedor a FINALIZADA', () async {
       final (rental, _) = await confirmedWithTicket();
       await repo.receiveFromSeller(
         rentalId: rental.id,
         itemCondition: 'ok',
         receivedBy: 'Recepción',
       );
-      await repo.deliverToRenter(rentalId: rental.id);
+      await repo.deliverToRenter(
+        rentalId: rental.id,
+        scannedToken: rental.ticket!.token,
+      );
       final finished = await repo.registerReturn(
         rentalId: rental.id,
         itemCondition: 'Sin daños',
       );
-      expect(finished.status, RentalStatus.finished);
+      expect(finished.status, RentalStatus.returned);
+      final closed = await repo.returnToSeller(
+        rentalId: rental.id,
+        handledBy: 'Recepción',
+      );
+      expect(closed.status, RentalStatus.finished);
+      expect(
+        closed.history.map((e) => e.status),
+        containsAllInOrder([
+          RentalStatus.paid,
+          RentalStatus.confirmed,
+          RentalStatus.inReception,
+          RentalStatus.delivered,
+          RentalStatus.onRent,
+          RentalStatus.returned,
+          RentalStatus.finished,
+        ]),
+      );
     });
   });
 }
