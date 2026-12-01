@@ -19,6 +19,10 @@ spring:
     properties:
       mail.smtp.auth: ${SRUU_MAIL_AUTH:false}
       mail.smtp.starttls.enable: ${SRUU_MAIL_STARTTLS:false}
+      # Sin estos límites un SMTP lento (o Gmail rechazando) deja colgada la petición.
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   jackson:
     default-property-inclusion: non_null
   servlet:
@@ -39,6 +43,11 @@ management:
     web:
       exposure:
         include: health
+  health:
+    mail:
+      # El correo no debe marcar el API como caído: si Gmail rechaza las
+      # credenciales, /actuator/health respondía 503 y el contenedor se veía roto.
+      enabled: false
 
 sruu:
   # Solo desarrollo: crea las cuentas demo del equipo (demo, laura y pedro; ver DemoDataSeeder).
