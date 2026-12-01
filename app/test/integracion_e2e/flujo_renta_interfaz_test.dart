@@ -40,34 +40,50 @@ void main() {
     );
   });
 
-  testWidgets('flujo de renta: catálogo → detalle → solicitar → pagar → boleto',
-      (tester) async {
-    await loginAsDemo(tester);
+  testWidgets(
+    'flujo de renta: catálogo → detalle → solicitar → pagar → boleto',
+    (tester) async {
+      await loginAsDemo(tester);
 
-    // Abre un artículo de otro vendedor (el propio no se puede rentar).
-    await tester.tap(find.text('Multímetro digital').first);
-    // Espera a que termine la navegación y el FutureProvider del detalle.
-    await tester.pumpAndSettle(const Duration(seconds: 2));
+      // Abre un artículo de otro vendedor (el propio no se puede rentar).
+      await tester.tap(find.text('Multímetro digital').first);
+      // Espera a que termine la navegación y el FutureProvider del detalle.
+      await tester.pumpAndSettle(const Duration(seconds: 2));
 
-    // Confirma que estamos en el detalle de la publicación.
-    expect(find.text('Precios y periodos'), findsOneWidget);
+      // Confirma que estamos en el detalle de la publicación.
+      expect(find.text('Precios y periodos'), findsOneWidget);
 
-    // El botón de solicitar está al final del detalle: hazlo visible.
-    final solicitar = find.widgetWithText(FilledButton, 'Solicitar renta');
-    await tester.scrollUntilVisible(solicitar, 200);
-    expect(solicitar, findsOneWidget);
-    await tester.tap(solicitar);
-    await tester.pumpAndSettle(const Duration(seconds: 1));
+      // El botón de solicitar está al final del detalle: hazlo visible.
+      final solicitar = find.widgetWithText(FilledButton, 'Solicitar renta');
+      await tester.scrollUntilVisible(solicitar, 200);
+      expect(solicitar, findsOneWidget);
+      await tester.tap(solicitar);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
 
-    // Pantalla de solicitud: confirmar crea la renta.
-    final confirmar = find.widgetWithText(FilledButton, 'Solicitar');
-    expect(confirmar, findsOneWidget);
-    await tester.tap(confirmar);
-    await tester.pumpAndSettle(const Duration(seconds: 2));
+      // Pantalla de solicitud: confirmar crea la renta. El botón queda al
+      // final del formulario, así que primero se hace visible.
+      final confirmar = find.widgetWithText(FilledButton, 'Solicitar');
+      expect(confirmar, findsOneWidget);
+      await tester.ensureVisible(confirmar);
+      await tester.pump();
+      await tester.tap(confirmar);
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      expect(
+        find.text(
+          'Solicitud enviada. Podrás pagar cuando el vendedor la apruebe.',
+        ),
+        findsOneWidget,
+        reason: 'la solicitud debe enviarse de verdad',
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(find.text('Fechas y horarios'), findsNothing);
 
-    // Sin excepciones a lo largo del flujo.
-    expect(tester.takeException(), isNull);
-  });
+      // Sin excepciones a lo largo del flujo.
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('el logout regresa al login', (tester) async {
     await loginAsDemo(tester);
