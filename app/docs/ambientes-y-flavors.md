@@ -5,9 +5,9 @@ El mismo valor se usa desde Dart y desde el flavor de Android; siempre deben coi
 
 | Ambiente | Flavor Android | `apiBase` | `logsVerbosos` | `mostrarBanner` | Color | `applicationIdSuffix` |
 |---|---|---|---|---|---|---|
-| `dev` | `dev` | `http://10.0.2.2:8080/api` | `true` | `true` | Teal | `.dev` |
+| `dev` | `dev` | `http://10.0.2.2:8085/api` | `true` | `true` | Teal | `.dev` |
 | `qa` | `qa` | `https://qa.dominio.edu.mx/api` | `true` | `true` | Orange | `.qa` |
-| `prod` | `prod` | `https://api.dominio.edu.mx` | `false` | `false` | Indigo | Sin sufijo |
+| `prod` | `prod` | `http://44.206.131.55:8085/api` | `false` | `false` | Indigo | Sin sufijo |
 
 `API_BASE_URL` puede sobrescribir la URL del perfil mediante `--dart-define`.
 `USE_API=true` fuerza el backend real; `qa` y `prod` siempre lo usan.

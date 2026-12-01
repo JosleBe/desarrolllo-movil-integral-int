@@ -17,7 +17,7 @@ flutter run --flavor dev --dart-define=AMBIENTE=dev
 ### Contra el backend real
 ```bash
 cd .. && docker compose up -d --build
-flutter run -d chrome --web-port 8686 --dart-define=AMBIENTE=dev --dart-define=USE_API=true --dart-define=API_BASE_URL=http://localhost:8080/api
+flutter run -d chrome --web-port 8686 --dart-define=AMBIENTE=dev --dart-define=USE_API=true --dart-define=API_BASE_URL=http://localhost:8085/api
 ```
 Con `USE_API=true` toda la app usa el backend (Dio + JWT): autenticación, catálogo y fotos, rentas y pagos, boleto QR firmado, Recepción, incidencias, bitácora, permisos, reseñas, reportes, categorías, avisos y chat. El código de verificación de 6 dígitos llega a Mailpit (http://localhost:8025). Contrato: [`docs/api-rentas-recepcion.md`](docs/api-rentas-recepcion.md).
 
