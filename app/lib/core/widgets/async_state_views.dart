@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'skeleton.dart';
+
 String appErrorMessage(Object error) {
   if (error is DioException) {
     final status = error.response?.statusCode;
@@ -21,6 +23,28 @@ String appErrorMessage(Object error) {
   return 'No pudimos cargar la información. Intenta de nuevo.';
 }
 
+/// Círculo tintado con un icono, usado por los estados vacío y de error.
+class _StateIcon extends StatelessWidget {
+  const _StateIcon({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 40, color: color),
+    );
+  }
+}
+
+/// Carga con spinner (para acciones puntuales o espacios pequeños).
 class AppLoadingView extends StatelessWidget {
   const AppLoadingView({super.key, this.message});
 
@@ -62,25 +86,24 @@ class AppErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.cloud_off_outlined,
-              size: 48,
-              color: theme.colorScheme.error,
+            _StateIcon(
+              icon: Icons.cloud_off_rounded,
+              color: theme.colorScheme.tertiary,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             Text(
               message ?? appErrorMessage(error),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
+              style: theme.textTheme.bodyLarge,
             ),
             if (onRetry != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
+              const SizedBox(height: 20),
+              FilledButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
                 label: const Text('Reintentar'),
@@ -111,16 +134,20 @@ class AppEmptyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: theme.colorScheme.outline),
-            const SizedBox(height: 12),
+            _StateIcon(icon: icon, color: theme.colorScheme.primary),
+            const SizedBox(height: 20),
             if (title != null) ...[
-              Text(title!, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 4),
+              Text(
+                title!,
+                style: theme.textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
             ],
             Text(
               message,
@@ -129,7 +156,7 @@ class AppEmptyView extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (action != null) ...[const SizedBox(height: 12), action!],
+            if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
       ),
@@ -164,7 +191,11 @@ class AsyncContentView<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return value.when(
-      loading: () => AppLoadingView(message: loadingMessage),
+      // Skeleton en lugar de spinner (HU-50); con mensaje explícito se
+      // conserva el spinner con texto.
+      loading: () => loadingMessage != null
+          ? AppLoadingView(message: loadingMessage)
+          : const SkeletonList(),
       error: (error, _) => AppErrorView(error: error, onRetry: onRetry),
       data: (data) {
         if (isEmpty?.call(data) ?? false) {

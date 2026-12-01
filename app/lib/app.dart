@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/ambiente.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/app_runtime.dart';
 import 'core/theme/theme_providers.dart';
 
 class SruuApp extends ConsumerWidget {
@@ -21,6 +22,8 @@ class SruuApp extends ConsumerWidget {
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
       routerConfig: router,
+      builder: (context, child) =>
+          AppRuntime(child: child ?? const SizedBox.shrink()),
     );
   }
 }
