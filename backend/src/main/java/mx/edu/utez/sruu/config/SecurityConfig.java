@@ -34,6 +34,8 @@ class SecurityConfig {
                                 "/auth/password-reset/request", "/auth/password-reset/confirm")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/error", "/ws-chat/**").permitAll()
+                        // HU-09: las imágenes publicadas se ven sin sesión.
+                        .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
                 .build();

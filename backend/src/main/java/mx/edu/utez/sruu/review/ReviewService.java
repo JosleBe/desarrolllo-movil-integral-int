@@ -83,17 +83,42 @@ public class ReviewService {
         }
         audit.record(actorId, AuditAction.REVIEW_CREATED, "REVIEW", review.getId().toString(),
                 null, String.valueOf(rating), text);
-        return ReviewResponse.of(review, userService.displayName(actorId), null);
+        return toResponse(review);
     }
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> listByUser(UUID userId) {
         return reviews.findBySellerIdOrderByCreatedAtDesc(userId).stream()
-                .map(review -> ReviewResponse.of(
-                        review,
-                        userService.displayName(review.getReviewerId()),
-                        replies.findByReviewId(review.getId()).map(ReviewReply::getBody).orElse(null)))
+                .map(this::toResponse)
                 .toList();
+    }
+
+    /** HU-43: reseñas visibles en el detalle de la publicación. */
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> listByListing(UUID listingId) {
+        return reviews.findByListingIdOrderByCreatedAtDesc(listingId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /** HU-43: la reseña de una renta, si existe (una por renta). */
+    @Transactional(readOnly = true)
+    public ReviewResponse byRental(UUID rentalId) {
+        return reviews.findByRentalId(rentalId).map(this::toResponse).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND",
+                        "La renta aún no tiene reseña."));
+    }
+
+    private ReviewResponse toResponse(Review review) {
+        final java.util.Optional<ReviewReply> reply = replies.findByReviewId(review.getId());
+        final java.util.Optional<Rental> rental = rentals.findById(review.getRentalId());
+        return ReviewResponse.of(
+                review,
+                userService.displayName(review.getReviewerId()),
+                reply.map(ReviewReply::getBody).orElse(null),
+                rental.map(Rental::getOwnerName).orElse(null),
+                rental.map(Rental::getListingTitle).orElse(null),
+                reply.map(ReviewReply::getCreatedAt).orElse(null));
     }
 
     @Transactional
@@ -123,8 +148,7 @@ public class ReviewService {
                 reviewId);
         audit.record(actorId, AuditAction.REVIEW_REPLIED, "REVIEW", reviewId.toString(),
                 null, text, null);
-        return ReviewResponse.of(
-                review, userService.displayName(review.getReviewerId()), text);
+        return toResponse(review);
     }
 
     @Transactional(readOnly = true)

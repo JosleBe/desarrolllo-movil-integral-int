@@ -43,6 +43,10 @@ public class ReviewReply {
         return reviewId;
     }
 
+    public java.time.Instant getCreatedAt() {
+        return createdAt;
+    }
+
     public String getBody() {
         return body;
     }

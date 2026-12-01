@@ -104,14 +104,14 @@ public class AccountService {
                     "La contraseña no es correcta.");
         }
         final Integer activeRentals = jdbc.queryForObject(
-                "select count(*) from rentals where renter_id = ? "
-                        + "and status not in ('COMPLETED', 'CANCELLED', 'RETURNED')",
-                Integer.class, userId);
+                "select count(*) from rentals where (renter_id = ? or owner_id = ?) "
+                        + "and status not in ('COMPLETED', 'CANCELLED', 'RETURNED', 'REJECTED')",
+                Integer.class, userId, userId);
         final Integer openIncidents = jdbc.queryForObject(
                 "select count(*) from incidents i join rentals r on r.id = i.rental_id "
-                        + "where r.renter_id = ? "
+                        + "where (r.renter_id = ? or r.owner_id = ?) "
                         + "and i.status not in ('RESOLVED', 'CLOSED', 'CANCELLED')",
-                Integer.class, userId);
+                Integer.class, userId, userId);
         if ((activeRentals != null && activeRentals > 0)
                 || (openIncidents != null && openIncidents > 0)) {
             throw new ApiException(HttpStatus.CONFLICT, "ACCOUNT_DELETION_BLOCKED",

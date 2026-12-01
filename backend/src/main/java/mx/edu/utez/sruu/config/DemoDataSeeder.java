@@ -1,6 +1,9 @@
 package mx.edu.utez.sruu.config;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +14,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.listing.Listing;
+import mx.edu.utez.sruu.listing.ListingRepository;
+import mx.edu.utez.sruu.listing.RentalPeriod;
 import mx.edu.utez.sruu.user.User;
 import mx.edu.utez.sruu.user.UserRepository;
 
@@ -34,12 +40,43 @@ class DemoDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
 
+    private record DemoListing(String owner, String title, String description, String category,
+                               String condition, Map<RentalPeriod, BigDecimal> prices,
+                               String lateFee) {}
+
+    /** Mismo catálogo de ejemplo que el mock de la app (MockListingRepository). */
+    private static final List<DemoListing> LISTINGS = List.of(
+        new DemoListing("demo@utez.edu.mx", "Calculadora científica Casio fx-991",
+                "Calculadora científica en excelente estado, ideal para cálculo e ingeniería.",
+                "Calculadora", "asNew",
+                Map.of(RentalPeriod.DAY, new BigDecimal("25"), RentalPeriod.WEEK, new BigDecimal("120")),
+                "25"),
+        new DemoListing("laura@utez.edu.mx", "Estuche de dibujo técnico",
+                "Juego completo de dibujo técnico: escuadras, compás y transportador.",
+                "Estuche de dibujo", "good",
+                Map.of(RentalPeriod.WEEK, new BigDecimal("80")), "20"),
+        new DemoListing("laura@utez.edu.mx", "Laptop Dell para prácticas",
+                "Laptop i5, 8GB RAM. Para prácticas y presentaciones.",
+                "Laptop", "used",
+                Map.of(RentalPeriod.DAY, new BigDecimal("150"), RentalPeriod.HOUR, new BigDecimal("30")),
+                "50"),
+        new DemoListing("pedro@utez.edu.mx", "Multímetro digital",
+                "Multímetro para prácticas de electrónica y circuitos.",
+                "Multímetro", "good",
+                Map.of(RentalPeriod.DAY, new BigDecimal("40")), "25"));
+
     private final UserRepository users;
+    private final ListingRepository listings;
     private final PasswordEncoder encoder;
     private final Clock clock;
 
-    DemoDataSeeder(UserRepository users, PasswordEncoder encoder, Clock clock) {
+    DemoDataSeeder(
+            UserRepository users,
+            ListingRepository listings,
+            PasswordEncoder encoder,
+            Clock clock) {
         this.users = users;
+        this.listings = listings;
         this.encoder = encoder;
         this.clock = clock;
     }
@@ -61,5 +98,23 @@ class DemoDataSeeder implements ApplicationRunner {
             users.save(user);
             log.info("Cuenta demo lista: {} / {}", demo.email(), demo.password());
         }
+        seedListings();
+    }
+
+    /** Solo si el catálogo está vacío: no duplica ni pisa publicaciones reales. */
+    private void seedListings() {
+        if (listings.count() > 0) {
+            return;
+        }
+        for (final DemoListing demo : LISTINGS) {
+            users.findByEmailIgnoreCase(demo.owner()).ifPresent(owner -> {
+                final Listing listing = Listing.publish(owner, demo.title(), demo.description(),
+                        demo.category(), null, demo.condition(), demo.prices(), List.of(),
+                        clock.instant());
+                listing.setLateFee(new BigDecimal(demo.lateFee()));
+                listings.save(listing);
+            });
+        }
+        log.info("Catálogo demo listo: {} publicaciones", LISTINGS.size());
     }
 }

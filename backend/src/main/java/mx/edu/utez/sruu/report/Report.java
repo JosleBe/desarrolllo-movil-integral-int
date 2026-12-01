@@ -40,19 +40,38 @@ public class Report {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @Column(name = "target_label", length = 200)
+    private String targetLabel;
+
     protected Report() {}
 
     public static Report issue(
             UUID reporterId, ReportType type, UUID targetId, String reason, Instant now) {
+        return issue(reporterId, type, targetId, null, reason, now);
+    }
+
+    /** HU-46: {@code targetLabel} describe el objeto para la cola de moderación. */
+    public static Report issue(
+            UUID reporterId, ReportType type, UUID targetId, String targetLabel, String reason,
+            Instant now) {
         final Report report = new Report();
         report.id = UUID.randomUUID();
         report.reporterId = reporterId;
         report.type = type;
         report.targetId = targetId;
         report.reason = reason;
+        report.targetLabel = targetLabel;
         report.status = ReportStatus.PENDING;
         report.createdAt = now;
         return report;
+    }
+
+    public String getTargetLabel() {
+        return targetLabel;
+    }
+
+    public UUID getReporterId() {
+        return reporterId;
     }
 
     public UUID getId() {

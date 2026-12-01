@@ -42,14 +42,32 @@ class AuditController {
         this.userService = userService;
     }
 
+    /** HU-26: usuario, tipo de acción y rango de fechas (yyyy-MM-dd), combinables. */
     @GetMapping("/admin/audit")
     List<AuditResponse> list(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) AuditAction action) {
+            @RequestParam(required = false) AuditAction action,
+            @RequestParam(required = false) String actor,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
         userService.requireAdmin(UUID.fromString(jwt.getSubject()));
-        final List<AuditEntry> entries = action == null
-                ? service.list()
-                : service.list(action);
-        return entries.stream().map(AuditResponse::of).toList();
+        return service.search(actor, action, day(from, false), day(to, true)).stream()
+                .map(AuditResponse::of)
+                .toList();
+    }
+
+    private static java.time.Instant day(String value, boolean endOfDay) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            final java.time.LocalDate date = java.time.LocalDate.parse(value.trim());
+            return (endOfDay ? date.plusDays(1) : date)
+                    .atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new mx.edu.utez.sruu.common.ApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_DATE",
+                    "Las fechas deben tener el formato yyyy-MM-dd.");
+        }
     }
 }

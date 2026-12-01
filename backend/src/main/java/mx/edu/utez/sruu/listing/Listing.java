@@ -2,9 +2,16 @@ package mx.edu.utez.sruu.listing;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -12,6 +19,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapKeyColumn;
+import jakarta.persistence.MapKeyEnumerated;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 import mx.edu.utez.sruu.user.User;
@@ -68,6 +78,19 @@ public class Listing {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "listing_prices", joinColumns = @JoinColumn(name = "listing_id"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "period", length = 10)
+    @Column(name = "amount", nullable = false)
+    private Map<RentalPeriod, BigDecimal> prices = new EnumMap<>(RentalPeriod.class);
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "listing_images", joinColumns = @JoinColumn(name = "listing_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "image_url", nullable = false, length = 1000)
+    private List<String> imageUrls = new ArrayList<>();
+
     protected Listing() {}
 
     public static Listing issue(
@@ -93,6 +116,75 @@ public class Listing {
         listing.lateFee = BigDecimal.ZERO;
         listing.createdAt = now;
         return listing;
+    }
+
+    public static Listing publish(
+            User owner,
+            String title,
+            String description,
+            String category,
+            UUID categoryId,
+            String itemCondition,
+            Map<RentalPeriod, BigDecimal> prices,
+            Collection<String> imageUrls,
+            Instant now) {
+        final Listing listing = issue(owner, title, description, category, itemCondition, false, now);
+        listing.categoryId = categoryId;
+        listing.replacePrices(prices);
+        listing.replaceImages(imageUrls);
+        return listing;
+    }
+
+    public void updateDetails(
+            String title,
+            String description,
+            String category,
+            UUID categoryId,
+            String itemCondition,
+            Map<RentalPeriod, BigDecimal> prices,
+            Collection<String> imageUrls) {
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.categoryId = categoryId;
+        this.itemCondition = itemCondition;
+        replacePrices(prices);
+        replaceImages(imageUrls);
+    }
+
+    public void replacePrices(Map<RentalPeriod, BigDecimal> next) {
+        prices.clear();
+        if (next != null) {
+            prices.putAll(next);
+        }
+        minPrice = prices.values().stream().min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+    }
+
+    public void replaceImages(Collection<String> next) {
+        imageUrls.clear();
+        if (next != null) {
+            imageUrls.addAll(next);
+        }
+    }
+
+    public void changeStatus(ListingStatus next) {
+        status = next;
+        if (next == ListingStatus.ACTIVE) {
+            moderationReason = null;
+        }
+    }
+
+    /** Precio del periodo, o {@code null} si la publicación no lo ofrece (HU-08, HU-13). */
+    public BigDecimal priceFor(RentalPeriod period) {
+        return prices.get(period);
+    }
+
+    public Map<RentalPeriod, BigDecimal> getPrices() {
+        return Map.copyOf(prices);
+    }
+
+    public List<String> getImageUrls() {
+        return List.copyOf(imageUrls);
     }
 
     public UUID getId() {

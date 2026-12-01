@@ -2,6 +2,8 @@
 #   docker compose up -d db mail        # solo servicios; corre el backend con ./mvnw spring-boot:run
 #   docker compose up -d --build        # todo, incluido el backend en :8080
 # Correo de prueba: http://localhost:8025 (Mailpit)
+# Imágenes (HU-09): almacenamiento compatible con S3 (RustFS) en http://localhost:9000,
+#   consola en http://localhost:9001 (sruu / sruu-secret). Desde ./mvnw: SRUU_STORAGE_TYPE=s3
 
 services:
   db:
@@ -25,6 +27,19 @@ services:
       - "1025:1025" # SMTP
       - "8025:8025" # bandeja web
 
+  storage:
+    # Las imágenes oficiales de MinIO dejaron de publicarse; RustFS es compatible con S3.
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    environment:
+      RUSTFS_ACCESS_KEY: sruu
+      RUSTFS_SECRET_KEY: sruu-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000" # API S3 y descarga pública de imágenes
+      - "9001:9001" # consola web
+    volumes:
+      - storage-data:/data
+
   backend:
     build: ./backend
     depends_on:
@@ -32,14 +47,21 @@ services:
         condition: service_healthy
       mail:
         condition: service_started
+      storage:
+        condition: service_started
     environment:
       SRUU_DB_URL: jdbc:postgresql://db:5432/sruu
       SRUU_MAIL_HOST: mail
       SRUU_MAIL_PORT: "1025"
       SRUU_JWT_SECRET: ${SRUU_JWT_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
       SRUU_SEED_DEMO: "true"
+      SRUU_STORAGE_TYPE: s3
+      SRUU_S3_ENDPOINT: http://storage:9000
+      # La app descarga las imágenes desde el host, no desde la red de Docker.
+      SRUU_S3_PUBLIC_URL: ${SRUU_S3_PUBLIC_URL:-http://localhost:9000}
     ports:
       - "8080:8080"
 
 volumes:
   db-data:
+  storage-data:

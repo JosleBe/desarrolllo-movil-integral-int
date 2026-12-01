@@ -47,4 +47,23 @@ public class AuditService {
     public List<AuditEntry> list(AuditAction action) {
         return entries.byAction(action);
     }
+
+    /**
+     * HU-26: filtros combinables por usuario (quien actuó o el objetivo),
+     * tipo de acción y rango de fechas [from, to).
+     */
+    @Transactional(readOnly = true)
+    public List<AuditEntry> search(
+            String actor, AuditAction action, java.time.Instant from, java.time.Instant to) {
+        final String needle = actor == null || actor.isBlank()
+                ? null : actor.trim().toLowerCase(java.util.Locale.ROOT);
+        return (action == null ? entries.newestFirst() : entries.byAction(action)).stream()
+                .filter(e -> needle == null
+                        || e.getActorName().toLowerCase(java.util.Locale.ROOT).contains(needle)
+                        || (e.getTargetId() != null
+                            && e.getTargetId().toLowerCase(java.util.Locale.ROOT).contains(needle)))
+                .filter(e -> from == null || !e.getCreatedAt().isBefore(from))
+                .filter(e -> to == null || e.getCreatedAt().isBefore(to))
+                .toList();
+    }
 }

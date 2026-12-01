@@ -10,9 +10,12 @@ public record ReportResponse(
         String reason,
         ReportStatus status,
         Instant createdAt,
-        Instant resolvedAt) {
+        Instant resolvedAt,
+        String targetLabel,
+        UUID reporterId,
+        String reporterName) {
 
-    static ReportResponse of(Report report) {
+    static ReportResponse of(Report report, String reporterName) {
         return new ReportResponse(
                 report.getId(),
                 report.getType(),
@@ -20,6 +23,9 @@ public record ReportResponse(
                 report.getReason(),
                 report.getStatus(),
                 report.getCreatedAt(),
-                report.getResolvedAt());
+                report.getResolvedAt(),
+                report.getTargetLabel(),
+                report.getReporterId(),
+                reporterName);
     }
 }

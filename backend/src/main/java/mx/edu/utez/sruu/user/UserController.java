@@ -25,16 +25,18 @@ class UserController {
             @Pattern(regexp = "^[0-9+()\\-\\s]*$", message = "Usa solo números en el teléfono.")
             String phone) {}
 
-    /** {@code reason} documenta la sanción (RN-03); la bitácora vive en la Épica 5. */
+    /** {@code reason} es obligatorio y queda en la bitácora (RN-03, HU-24/25). */
     record SetPermission(
             @NotNull ManagedPermission permission,
             @NotNull Boolean active,
             @Size(max = 500) String reason) {}
 
     private final UserService service;
+    private final PermissionService permissions;
 
-    UserController(UserService service) {
+    UserController(UserService service, PermissionService permissions) {
         this.service = service;
+        this.permissions = permissions;
     }
 
     @PatchMapping("/users/me")
@@ -52,7 +54,8 @@ class UserController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
             @Valid @RequestBody SetPermission body) {
-        return UserResponse.of(service.setPermission(subject(jwt), id, body.permission(), body.active()));
+        return UserResponse.of(permissions.change(
+                subject(jwt), id, body.permission(), body.active(), body.reason()));
     }
 
     private static UUID subject(Jwt jwt) {

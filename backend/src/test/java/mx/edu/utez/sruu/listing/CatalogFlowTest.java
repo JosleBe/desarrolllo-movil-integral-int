@@ -222,6 +222,81 @@ class CatalogFlowTest {
         }
     }
 
+    // ---------- HU-06 a HU-09 ----------
+
+    @Nested
+    class Publicaciones {
+
+        @Test
+        void publicarComparteElArticuloYRespetaPermisosYEstados() throws Exception {
+            final String seller = registerAndVerify("vendedor3@utez.edu.mx");
+            registerAndVerify("comprador@utez.edu.mx");
+            jdbc.update("update users set perm_seller = true where email = ?", seller);
+            final String sellerToken = login(seller);
+            final String buyerToken = login("comprador@utez.edu.mx");
+            final String body = """
+                    {"title":"Calculadora nueva","description":"Para cálculo e ingeniería",
+                     "category":"calculator","condition":"good",
+                     "prices":[{"period":"DAY","amount":35},{"period":"WEEK","amount":100}],
+                     "imageUrls":["https://example.com/calculadora.jpg"]}""";
+
+            final String created = authPost("/listings", sellerToken, body)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.title").value("Calculadora nueva"))
+                    .andExpect(jsonPath("$.category").value("Calculadora"))
+                    .andExpect(jsonPath("$.condition").value("good"))
+                    .andExpect(jsonPath("$.ownerName").value("Cuenta vendedor3@utez.edu.mx"))
+                    .andExpect(jsonPath("$.minPrice").value(35))
+                    .andExpect(jsonPath("$.prices.length()").value(2))
+                    .andExpect(jsonPath("$.imageUrls[0]").value("https://example.com/calculadora.jpg"))
+                    .andReturn().getResponse().getContentAsString();
+            final String listing = JsonPath.read(created, "$.id");
+
+            getJson("/listings?period=DAY", buyerToken)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].title").value("Calculadora nueva"));
+            getJson("/listings/mine", sellerToken)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].id").value(listing));
+
+            patchJson("/listings/" + listing, buyerToken, body)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("NOT_LISTING_OWNER"));
+
+            patchJson("/listings/" + listing, sellerToken, """
+                    {"title":"Calculadora Casio","description":"Edición actualizada",
+                     "category":"calculator","condition":"asNew",
+                     "prices":[{"period":"HOUR","amount":10}],"imageUrls":[]}""")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.title").value("Calculadora Casio"))
+                    .andExpect(jsonPath("$.minPrice").value(10));
+
+            patchJson("/listings/" + listing + "/status", sellerToken, "{\"status\":\"PAUSED\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PAUSED"));
+            getJson("/listings", buyerToken)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
+            getJson("/listings/mine", sellerToken)
+                    .andExpect(jsonPath("$[0].status").value("PAUSED"));
+
+            patchJson("/listings/" + listing + "/status", sellerToken, "{\"status\":\"ACTIVE\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ACTIVE"));
+            getJson("/listings", buyerToken)
+                    .andExpect(jsonPath("$[0].title").value("Calculadora Casio"));
+
+            mvc.perform(delete("/listings/" + listing)
+                            .header("Authorization", "Bearer " + sellerToken))
+                    .andExpect(status().isNoContent());
+            getJson("/listings/" + listing, sellerToken)
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("LISTING_NOT_FOUND"));
+            getJson("/listings", buyerToken)
+                    .andExpect(jsonPath("$.length()").value(0));
+        }
+    }
+
     // ---------- HU-32 ----------
 
     @Nested
