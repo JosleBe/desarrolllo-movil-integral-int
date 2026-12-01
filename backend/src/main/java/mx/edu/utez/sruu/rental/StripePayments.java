@@ -117,13 +117,25 @@ class StripePayments {
         }
     }
 
-    /** Verifica la firma del webhook; lanza 400 si no viene de Stripe. */
+    /**
+     * Verifica la firma del webhook; lanza 400 si no viene de Stripe. Sin la
+     * cabecera {@code Stripe-Signature} el SDK lanzaba NullPointerException
+     * (500); un cuerpo que no es JSON lanzaba JsonSyntaxException.
+     */
     Event verify(String payload, String signature) {
+        if (signature == null || signature.isBlank() || payload == null || payload.isBlank()) {
+            throw invalidSignature();
+        }
         try {
             return Webhook.constructEvent(payload, signature, props.stripe().webhookSecret());
-        } catch (SignatureVerificationException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SIGNATURE",
-                    "Firma de webhook inválida.");
+        } catch (SignatureVerificationException | RuntimeException e) {
+            log.warn("Webhook de Stripe rechazado: {}", e.getMessage());
+            throw invalidSignature();
         }
+    }
+
+    private static ApiException invalidSignature() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SIGNATURE",
+                "Firma de webhook inválida.");
     }
 }
