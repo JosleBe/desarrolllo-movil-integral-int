@@ -7,6 +7,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../rentals/domain/rental.dart';
+import '../../../rentals/presentation/providers/rentals_providers.dart';
 import '../../../reports/domain/report.dart';
 import '../../../reports/presentation/providers/report_providers.dart';
 import '../../data/api_chat_repository.dart';
@@ -31,7 +32,21 @@ final chatConversationsProvider = FutureProvider<List<ChatConversation>>((
 ) async {
   final user = ref.watch(authControllerProvider).user;
   if (user == null) return const <ChatConversation>[];
-  return ref.watch(chatRepositoryProvider).listConversations(user.id);
+  final repository = ref.watch(chatRepositoryProvider);
+  final rentals = ref.watch(rentalRepositoryProvider);
+  final conversations = await repository.listConversations(user.id);
+  // El chat solo existe mientras la solicitud o renta siga activa (HU-42):
+  // al terminar la renta se cierra.
+  var closedAny = false;
+  for (final conversation in conversations) {
+    if (conversation.status != ChatStatus.open) continue;
+    final rental = await rentals.findById(conversation.rentalId);
+    if (rental != null && !chatAllowedFor(rental.status)) {
+      await repository.close(conversation.id);
+      closedAny = true;
+    }
+  }
+  return closedAny ? repository.listConversations(user.id) : conversations;
 });
 
 final chatHistoryProvider = FutureProvider.family<List<ChatMessage>, String>((

@@ -26,30 +26,30 @@ class ChatConversation {
   final String ownerName;
   final ChatStatus status;
 
-  bool participates(String userId) =>
-      userId == renterId || userId == ownerId;
+  bool participates(String userId) => userId == renterId || userId == ownerId;
 
-  String otherUserId(String userId) =>
-      userId == renterId ? ownerId : renterId;
+  String otherUserId(String userId) => userId == renterId ? ownerId : renterId;
 
   String otherUserName(String userId) =>
       userId == renterId ? ownerName : renterName;
 
   ChatConversation copyWith({ChatStatus? status}) => ChatConversation(
-        id: id,
-        rentalId: rentalId,
-        listingId: listingId,
-        listingTitle: listingTitle,
-        renterId: renterId,
-        renterName: renterName,
-        ownerId: ownerId,
-        ownerName: ownerName,
-        status: status ?? this.status,
-      );
+    id: id,
+    rentalId: rentalId,
+    listingId: listingId,
+    listingTitle: listingTitle,
+    renterId: renterId,
+    renterName: renterName,
+    ownerId: ownerId,
+    ownerName: ownerName,
+    status: status ?? this.status,
+  );
 }
 
 /// El chat solo existe mientras haya solicitud o renta activa (RN HU-42).
 bool chatAllowedFor(RentalStatus status) => const {
+  RentalStatus.pendingApproval,
+  RentalStatus.approved,
   RentalStatus.requested,
   RentalStatus.paid,
   RentalStatus.confirmed,
