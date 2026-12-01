@@ -1,0 +1,71 @@
+# Release de Android: firma y empaquetado
+
+Todos los comandos se ejecutan desde la carpeta `app/`. El proyecto tiene flavors
+(`dev`, `qa`, `prod`), así que el release de producción usa `--flavor prod`.
+
+## Los 5 puntos
+
+### 1. Versionado
+`pubspec.yaml` tiene `version: X.Y.Z+N` (hoy `0.1.0+1`).
+- `X.Y.Z` es el **versionName**: la versión que ve el usuario en la tienda.
+- `N` es el **versionCode**: un entero interno. Google Play rechaza un archivo cuyo
+  versionCode no sea mayor que el último que subiste, así que súbelo en cada envío
+  (`0.1.0+1` → `0.1.1+2`). `build.gradle.kts` los lee con `flutter.versionName` y `flutter.versionCode`.
+
+### 2. Keystore y firma
+Android solo instala o publica apps firmadas. El keystore (`.jks`) guarda tu llave
+privada; Gradle la usa para firmar el release. Las contraseñas van en `android/key.properties`.
+
+### 3. APK vs AAB
+| Comando | Salida | Cuándo usarlo |
+|---|---|---|
+| `flutter build appbundle --flavor prod --dart-define=AMBIENTE=prod` | `build/app/outputs/bundle/prodRelease/app-prod-release.aab` | Para subir a Google Play (Play genera APKs optimizados por dispositivo). |
+| `flutter build apk --release --flavor prod --dart-define=AMBIENTE=prod` | `build/app/outputs/flutter-apk/app-prod-release.apk` | Para instalar directo en un teléfono o compartir el archivo. |
+
+### 4. Resguardo de credenciales
+`android/.gitignore` ignora `key.properties`, `**/*.jks` y `**/*.keystore`. Solo se sube
+`key.properties.example` (sin contraseñas reales). Guarda una copia del `.jks` y de las
+contraseñas fuera del repo (gestor de contraseñas o USB).
+
+### 5. Instalación del release
+El manifest principal declara `android.permission.INTERNET`. En debug funciona sin él porque
+Flutter lo agrega en `src/debug/AndroidManifest.xml` (para hot reload); en release solo cuenta
+`src/main`, y sin el permiso la app no tendría red.
+
+```bash
+flutter install --flavor prod --release
+# o, con el APK ya generado:
+adb install build/app/outputs/flutter-apk/app-prod-release.apk
+```
+Si ya tienes instalada una versión firmada con otra llave (por ejemplo debug), desinstálala primero.
+
+## Checklist desde cero
+1. Generar el keystore (una sola vez):
+   ```bash
+   keytool -genkey -v -keystore android/app/upload-keystore.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+2. Copiar la plantilla y completar las contraseñas que pusiste en `keytool`:
+   ```bash
+   cp android/key.properties.example android/key.properties
+   ```
+3. Confirmar que git los ignora: `git check-ignore -v android/key.properties android/app/upload-keystore.jks`.
+4. Subir `version:` en `pubspec.yaml` (al menos el `+N`).
+5. Generar el AAB o el APK (tabla del punto 3).
+6. Instalar y probar el APK en un teléfono (punto 5).
+
+## Archivos
+| Archivo | Qué hace |
+|---|---|
+| `android/app/build.gradle.kts` | Lee `key.properties`, define la firma `release` y avisa si falta el archivo. |
+| `android/key.properties.example` | Plantilla de credenciales (sí va en git). |
+| `android/key.properties` | Tus contraseñas reales (no va en git; lo creas tú). |
+| `android/app/upload-keystore.jks` | Tu llave de firma (no va en git; la creas tú). |
+| `android/.gitignore` | Ya ignoraba `key.properties`, `*.jks` y `*.keystore`. |
+
+## Si pierdo el keystore
+Activa **Play App Signing** al publicar por primera vez (es lo predeterminado en apps nuevas):
+Google guarda la llave de la app y tu `.jks` es solo la *llave de subida*. Si la pierdes,
+pides un restablecimiento de la llave de subida en Play Console (Configuración → Integridad
+de la app) y generas un keystore nuevo. Sin Play App Signing, perder la llave significa no
+poder actualizar la app nunca más: por eso hay que respaldarla.

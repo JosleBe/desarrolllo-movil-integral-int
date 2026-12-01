@@ -6,9 +6,13 @@ abstract final class Ambiente {
     defaultValue: 'dev',
   );
 
+  static const String _urlDev = 'http://10.0.2.2:8085/api';
+  static const String _urlQa = 'https://qa.dominio.edu.mx/api';
+  static const String _urlProd = 'http://44.206.131.55:8085/api';
+
   static const PerfilAmbiente dev = PerfilAmbiente(
     nombre: 'dev',
-    apiBase: 'http://10.0.2.2:8080/api',
+    apiBase: _urlDev,
     logsVerbosos: true,
     mostrarBanner: true,
     color: Colors.teal,
@@ -16,7 +20,7 @@ abstract final class Ambiente {
 
   static const PerfilAmbiente qa = PerfilAmbiente(
     nombre: 'qa',
-    apiBase: 'https://qa.dominio.edu.mx/api',
+    apiBase: _urlQa,
     logsVerbosos: true,
     mostrarBanner: true,
     color: Colors.orange,
@@ -24,7 +28,7 @@ abstract final class Ambiente {
 
   static const PerfilAmbiente prod = PerfilAmbiente(
     nombre: 'prod',
-    apiBase: 'https://api.dominio.edu.mx',
+    apiBase: _urlProd,
     logsVerbosos: false,
     mostrarBanner: false,
     color: Colors.indigo,
@@ -42,11 +46,12 @@ abstract final class Ambiente {
       ? prod
       : dev;
 
+  // Única fuente de verdad: la URL sale del perfil activo.
   static const String apiBase = nombre == 'qa'
-      ? 'https://qa.dominio.edu.mx/api'
+      ? _urlQa
       : nombre == 'prod'
-      ? 'https://api.dominio.edu.mx'
-      : 'http://10.0.2.2:8080/api';
+      ? _urlProd
+      : _urlDev;
   static const bool logsVerbosos = nombre != 'prod';
   static const bool mostrarBanner = nombre != 'prod';
   static const Color color = nombre == 'qa'

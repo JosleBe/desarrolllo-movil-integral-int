@@ -1,6 +1,6 @@
 # API de publicaciones, rentas, Recepción e incidencias
 
-Base: `http://<host>:8080/api`. Todas las rutas exigen `Authorization: Bearer <JWT>`.
+Base: `http://<host>:8085/api`. Todas las rutas exigen `Authorization: Bearer <JWT>`.
 Los errores usan `{"code": "...", "message": "..."}`. Fechas en ISO-8601 UTC
 (`2026-11-03T16:00:00Z`).
 

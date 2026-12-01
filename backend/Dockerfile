@@ -11,5 +11,5 @@ WORKDIR /app
 RUN useradd --system --uid 1001 sruu
 COPY --from=build /src/target/sruu-backend-*.jar app.jar
 USER sruu
-EXPOSE 8080
+EXPOSE 8085
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

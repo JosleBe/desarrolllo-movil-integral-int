@@ -1,6 +1,6 @@
 # Entorno local de SRUU.
 #   docker compose up -d db mail        # solo servicios; corre el backend con ./mvnw spring-boot:run
-#   docker compose up -d --build        # todo, incluido el backend en :8080
+#   docker compose up -d --build        # todo, incluido el backend en :8085 (8080 lo usa Jenkins)
 # Correo de prueba: http://localhost:8025 (Mailpit)
 # Imágenes (HU-09): almacenamiento compatible con S3 (RustFS) en http://localhost:9000,
 #   consola en http://localhost:9001 (sruu / sruu-secret). Desde ./mvnw: SRUU_STORAGE_TYPE=s3
@@ -60,7 +60,7 @@ services:
       # La app descarga las imágenes desde el host, no desde la red de Docker.
       SRUU_S3_PUBLIC_URL: ${SRUU_S3_PUBLIC_URL:-http://localhost:9000}
     ports:
-      - "8080:8080"
+      - "8085:8085"
 
 volumes:
   db-data:

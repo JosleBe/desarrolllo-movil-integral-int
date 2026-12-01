@@ -1,6 +1,6 @@
 # Contrato de API — Épica 1 (Autenticación, HU-01 a HU-04)
 
-Implementado en [`backend/`](../../backend) (Spring Boot). Base local: `http://localhost:8080/api`.
+Implementado en [`backend/`](../../backend) (Spring Boot). Base local: `http://localhost:8085/api`.
 En la app lo consume `ApiAuthRepository` (`lib/features/auth/data/`), que cumple el mismo
 contrato `AuthRepository` que `MockAuthRepository`; se activa con `USE_API=true`.
 

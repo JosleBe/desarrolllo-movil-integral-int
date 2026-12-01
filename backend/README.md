@@ -5,7 +5,7 @@ Spring Boot 4.1 · Java 21 · PostgreSQL 17 · Flyway · Spring Security (JWT HS
 ## Correr en local
 ```bash
 docker compose up -d db mail                     # desde la raíz del repo
-SRUU_SEED_DEMO=true ./mvnw spring-boot:run       # API en http://localhost:8080/api
+SRUU_SEED_DEMO=true ./mvnw spring-boot:run       # API en http://localhost:8085/api
 ```
 - Base de datos: `localhost:55432` (usuario/clave/base `sruu`).
 - Bandeja de correo (Mailpit): http://localhost:8025
@@ -35,7 +35,7 @@ SRUU_SEED_DEMO=true ./mvnw spring-boot:run       # API en http://localhost:8080/
 | `SRUU_MAIL_HOST` / `SRUU_MAIL_PORT` | `localhost` / `1025` | SMTP |
 | `SRUU_CORS_ORIGINS` | `http://localhost:*` | Orígenes permitidos |
 | `SRUU_SEED_DEMO` | `false` | Crea (o restablece) las cuentas demo del mock de la app: demo, laura y pedro |
-| `SERVER_PORT` | `8080` | Puerto del API |
+| `SERVER_PORT` | `8085` | Puerto del API |
 | `SRUU_STORAGE_TYPE` | `local` | Dónde se guardan las fotos: `local` (disco, servidas en `/media/**`) o `s3` |
 | `SRUU_STORAGE_DIR` | `./data/media` | Carpeta del almacenamiento local |
 | `SRUU_S3_ENDPOINT` / `SRUU_S3_BUCKET` / `SRUU_S3_ACCESS_KEY` / `SRUU_S3_SECRET_KEY` | `http://localhost:9000`, `sruu-images`, `sruu`, `sruu-secret` | Almacenamiento compatible con S3 (RustFS en `docker compose`) |

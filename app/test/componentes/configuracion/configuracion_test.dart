@@ -8,7 +8,7 @@ void main() {
     test('dev es el ambiente por defecto', () {
       expect(Ambiente.nombre, 'dev');
       expect(Ambiente.actual, Ambiente.dev);
-      expect(Ambiente.apiBase, 'http://10.0.2.2:8080/api');
+      expect(Ambiente.apiBase, 'http://10.0.2.2:8085/api');
       expect(Ambiente.logsVerbosos, isTrue);
       expect(Ambiente.mostrarBanner, isTrue);
     });
@@ -16,7 +16,7 @@ void main() {
     test('los perfiles qa y prod están definidos', () {
       expect(Ambiente.perfiles['qa']?.apiBase, 'https://qa.dominio.edu.mx/api');
       expect(Ambiente.perfiles['qa']?.color, Ambiente.qa.color);
-      expect(Ambiente.perfiles['prod']?.apiBase, 'https://api.dominio.edu.mx');
+      expect(Ambiente.perfiles['prod']?.apiBase, 'http://44.206.131.55:8085/api');
       expect(Ambiente.perfiles['prod']?.logsVerbosos, isFalse);
       expect(Ambiente.perfiles['prod']?.mostrarBanner, isFalse);
       expect(Ambiente.esValido('staging'), isFalse);
