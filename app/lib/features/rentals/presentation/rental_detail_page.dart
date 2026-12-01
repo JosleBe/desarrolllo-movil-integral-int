@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/async_state_views.dart';
+import '../../../core/widgets/text_input_dialog.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../../catalog/presentation/price_format.dart';
 import '../domain/late_fee.dart';
 import '../domain/rental.dart';
+import '../domain/rental_repository.dart';
 import 'payment_page.dart';
+import 'providers/rental_actions.dart';
 import 'providers/rentals_providers.dart';
 import 'ticket_page.dart';
 import 'widgets/rental_widgets.dart';
@@ -39,6 +42,8 @@ class RentalDetailPage extends ConsumerWidget {
         builder: (value) {
           final data = value!;
           final isRenter = userId == data.renterId;
+          final isOwner = userId == data.ownerId;
+          final isPending = data.isPendingApproval || data.isRequested;
           final lateFee = data.returnedAt != null
               ? data.lateFee
               : LateFeeCalculator.calculate(
@@ -112,6 +117,23 @@ class RentalDetailPage extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (isOwner && isPending) ...[
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => _approve(context, ref, data),
+                  icon: const Icon(Icons.check),
+                  label: const Text('Aprobar solicitud'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
+                  onPressed: () => _reject(context, ref, data),
+                  icon: const Icon(Icons.close),
+                  label: const Text('Rechazar solicitud'),
+                ),
+              ],
               if (isRenter && data.canPay) ...[
                 const SizedBox(height: 16),
                 FilledButton.icon(
@@ -145,5 +167,51 @@ class RentalDetailPage extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  Future<void> _approve(
+    BuildContext context,
+    WidgetRef ref,
+    Rental rental,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(rentalActionsProvider).approve(rental.id);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Solicitud aprobada con éxito')),
+      );
+    } on RentalException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _reject(
+    BuildContext context,
+    WidgetRef ref,
+    Rental rental,
+  ) async {
+    final input = await showTextInputDialog(
+      context: context,
+      title: 'Rechazar solicitud',
+      message: const Text(
+        '¿Deseas indicar un motivo opcional para el Rentador?',
+      ),
+      label: 'Motivo de rechazo (opcional)',
+      maxLines: 2,
+      confirmLabel: 'Confirmar rechazo',
+      destructive: true,
+    );
+    if (input == null || !context.mounted) return;
+    final reason = input.trim();
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(rentalActionsProvider).reject(rental.id, reason: reason);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Solicitud rechazada')),
+      );
+    } on RentalException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 }

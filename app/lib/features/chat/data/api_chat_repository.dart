@@ -34,7 +34,7 @@ class ApiChatRepository implements ChatRepository {
     required Rental rental,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
-      '/chat/listings/${rental.listingId}/open',
+      '/chat/rentals/${rental.id}/open',
     );
     final conversation = _conversation(response.data!);
     _rentalIds[conversation.id] = rental.id;

@@ -43,6 +43,13 @@ class ChatController {
         return service.open(subject(jwt), listingId);
     }
 
+    @PostMapping("/chat/rentals/{rentalId}/open")
+    ChatConversationResponse openForRental(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID rentalId) {
+        return service.openForRental(subject(jwt), rentalId);
+    }
+
     @GetMapping("/chat/conversations")
     List<ChatConversationResponse> list(@AuthenticationPrincipal Jwt jwt) {
         return service.list(subject(jwt));

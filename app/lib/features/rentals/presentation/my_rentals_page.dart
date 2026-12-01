@@ -22,9 +22,16 @@ import '../../../core/widgets/text_input_dialog.dart';
 ///
 /// Con [readOnly] solo se consultan (perfil restringido, HU-04/05).
 class MyRentalsPage extends ConsumerWidget {
-  const MyRentalsPage({this.readOnly = false, super.key});
+  const MyRentalsPage({
+    this.readOnly = false,
+    this.standalone = false,
+    super.key,
+  });
 
   final bool readOnly;
+
+  /// Se abre como pantalla propia (no dentro de una pestaña): muestra AppBar.
+  final bool standalone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,7 +101,7 @@ class MyRentalsPage extends ConsumerWidget {
       ],
     );
 
-    if (!readOnly) return Scaffold(body: body);
+    if (!readOnly && !standalone) return Scaffold(body: body);
     return Scaffold(
       appBar: AppBar(title: const Text('Solicitudes recibidas')),
       body: body,

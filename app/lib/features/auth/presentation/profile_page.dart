@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/env.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -632,7 +633,7 @@ class _HistoryCard extends StatelessWidget {
             tile(
               Icons.move_to_inbox_outlined,
               'Solicitudes recibidas',
-              const MyRentalsPage(readOnly: true),
+              MyRentalsPage(readOnly: sellerReadOnly, standalone: true),
               subtitle: sellerReadOnly ? 'Solo lectura' : null,
             ),
             tile(
@@ -748,11 +749,12 @@ class _SecurityCard extends StatelessWidget {
               label: 'Avisos',
               route: AppRoutes.notifications,
             ),
-            const _SecurityTile(
-              icon: Icons.build_outlined,
-              label: 'Panel de modos y ambientes',
-              route: AppRoutes.modosDemo,
-            ),
+            if (!Env.isProd)
+              const _SecurityTile(
+                icon: Icons.build_outlined,
+                label: 'Panel de modos y ambientes',
+                route: AppRoutes.modosDemo,
+              ),
             const _SecurityTile(
               icon: Icons.delete_outline,
               label: 'Eliminar mi cuenta',
