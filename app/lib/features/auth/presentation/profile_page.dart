@@ -4,14 +4,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/theme_providers.dart';
+import '../../../core/widgets/skeleton.dart';
+import '../../admin/domain/audit_entry.dart';
+import '../../admin/presentation/providers/admin_providers.dart';
 import '../../catalog/presentation/my_listings_page.dart';
 import '../../rentals/presentation/my_bookings_page.dart';
 import '../../rentals/presentation/my_rentals_page.dart';
 import '../../rentals/presentation/payment_history_page.dart';
+import '../../rentals/presentation/providers/rentals_providers.dart';
 import '../../rentals/presentation/seller_earnings_page.dart';
 import '../../reviews/presentation/providers/reputation_providers.dart';
 import '../../reviews/presentation/widgets/review_stars.dart';
 import '../data/vouch_repository.dart';
+import '../domain/auth_repository.dart';
 import '../domain/user.dart';
 import '../domain/user_permissions.dart';
 import 'providers/auth_controller.dart';
@@ -96,8 +101,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    _ProfileHeader(user: user),
+                    const SizedBox(height: 16),
                     if (restricted) const _RestrictedBanner(),
-                    _PermissionsCard(permissions: user.permissions),
+                    _PermissionsCard(
+                      userId: user.id,
+                      permissions: user.permissions,
+                    ),
+                    const SizedBox(height: 16),
+                    _CreditCard(userId: user.id),
                     const SizedBox(height: 16),
                     _MyReputationCard(userId: user.id),
                     const SizedBox(height: 16),
@@ -192,13 +204,124 @@ class _RestrictedBanner extends StatelessWidget {
   }
 }
 
-class _PermissionsCard extends StatelessWidget {
-  const _PermissionsCard({required this.permissions});
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user});
 
-  final UserPermissions permissions;
+  final User user;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final initials = user.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
+    final roles = [
+      if (user.permissions.renter) 'Rentador',
+      if (user.permissions.seller) 'Vendedor',
+      if (user.permissions.reception) 'Recepción',
+      if (user.permissions.admin) 'Admin',
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF007A5E), Color(0xFF053B2E)],
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 34,
+            backgroundColor: Colors.white,
+            foregroundColor: const Color(0xFF007A5E),
+            child: Text(
+              initials.isEmpty ? '?' : initials,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.fullName,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: Colors.white,
+                  ),
+                ),
+                Text(user.email, style: const TextStyle(color: Colors.white)),
+                if (roles.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final role in roles)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              role,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Permisos de la cuenta y, si alguno está suspendido, el motivo (HU-24).
+class _PermissionsCard extends ConsumerWidget {
+  const _PermissionsCard({required this.userId, required this.permissions});
+
+  final String userId;
+  final UserPermissions permissions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(permissionHistoryProvider(userId)).value ?? [];
+
+    /// Último motivo de suspensión vigente para un permiso.
+    String? reasonFor(ManagedPermission permission, bool active) {
+      if (active) return null;
+      for (final entry in history) {
+        if (!entry.target.endsWith('permiso ${permission.label}')) continue;
+        if (entry.action == AuditAction.permissionSuspended) {
+          return entry.reason;
+        }
+        return null;
+      }
+      return null;
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -210,9 +333,100 @@ class _PermissionsCard extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            _PermissionRow(label: 'Rentador', active: permissions.renter),
-            _PermissionRow(label: 'Vendedor', active: permissions.seller),
+            _PermissionRow(
+              label: 'Rentador',
+              active: permissions.renter,
+              reason: reasonFor(ManagedPermission.renter, permissions.renter),
+            ),
+            _PermissionRow(
+              label: 'Vendedor',
+              active: permissions.seller,
+              reason: reasonFor(ManagedPermission.seller, permissions.seller),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Saldo a favor y su historial de movimientos (HU-40).
+class _CreditCard extends ConsumerWidget {
+  const _CreditCard({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final balance = ref.watch(creditBalanceProvider(userId));
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: balance.when(
+          loading: () => const SkeletonBox(height: 56),
+          error: (_, _) => const Text('No pudimos cargar tu saldo.'),
+          data: (value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Saldo a favor',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '\$${value.balance.toStringAsFixed(2)}',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Se aplica como descuento al pagar tu próxima renta.',
+                style: theme.textTheme.bodySmall,
+              ),
+              if (value.movements.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final m in value.movements.reversed.take(5))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      m.isCredit
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      color: m.isCredit ? scheme.primary : scheme.error,
+                    ),
+                    title: Text(m.reason),
+                    subtitle: Text(
+                      '${m.createdAt.day.toString().padLeft(2, '0')}/'
+                      '${m.createdAt.month.toString().padLeft(2, '0')}/'
+                      '${m.createdAt.year}',
+                    ),
+                    trailing: Text(
+                      '${m.isCredit ? '+' : '-'}'
+                      '\$${m.amount.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: m.isCredit ? scheme.primary : scheme.error,
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -367,9 +581,9 @@ class _VouchCard extends ConsumerWidget {
   }
 }
 
-/// Historial general del usuario (HU-04): accesos a sus rentas y
-/// publicaciones con su estado. Se muestra siempre, incluso con permisos
-/// inactivos, para permitir la consulta en modo solo lectura.
+/// Historial general del usuario (HU-04): rentas y publicaciones con su
+/// estado. Siempre visible; las secciones sin permiso activo se abren en
+/// modo solo lectura (HU-04, HU-05).
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({required this.permissions});
 
@@ -377,6 +591,22 @@ class _HistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final renterReadOnly = !permissions.renter;
+    final sellerReadOnly = !permissions.seller;
+
+    Widget tile(IconData icon, String title, Widget page, {String? subtitle}) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => page)),
+      );
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -393,57 +623,86 @@ class _HistoryCard extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.shopping_bag_outlined),
-              title: const Text('Mis solicitudes de renta'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const MyBookingsPage()),
-              ),
+            tile(
+              Icons.shopping_bag_outlined,
+              'Mis solicitudes de renta',
+              const MyBookingsPage(readOnly: true),
+              subtitle: renterReadOnly ? 'Solo lectura' : null,
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.move_to_inbox_outlined),
-              title: const Text('Solicitudes recibidas'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const MyRentalsPage()),
-              ),
+            tile(
+              Icons.move_to_inbox_outlined,
+              'Solicitudes recibidas',
+              const MyRentalsPage(readOnly: true),
+              subtitle: sellerReadOnly ? 'Solo lectura' : null,
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text('Historial de pagos y comprobantes'),
-              subtitle: const Text('Descarga comprobantes en PDF'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const PaymentHistoryPage(),
-                ),
-              ),
+            tile(
+              Icons.inventory_2_outlined,
+              'Mis publicaciones',
+              const MyListingsPage(readOnly: true),
+              subtitle: sellerReadOnly ? 'Solo lectura' : null,
+            ),
+            tile(
+              Icons.receipt_long_outlined,
+              'Historial de pagos y comprobantes',
+              const PaymentHistoryPage(),
+              subtitle: 'Descarga comprobantes en PDF',
             ),
             if (permissions.seller)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.insights_outlined),
-                title: const Text('Mis ganancias e ingresos'),
-                subtitle: const Text('Métricas y rendimiento por artículo'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SellerEarningsPage(),
-                  ),
+              tile(
+                Icons.insights_outlined,
+                'Mis ganancias e ingresos',
+                const SellerEarningsPage(),
+                subtitle: 'Métricas y rendimiento por artículo',
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tema claro, oscuro o del sistema; se guarda en el dispositivo (HU-49).
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Apariencia', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Se guarda en este dispositivo.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode_outlined),
+                  label: Text('Claro'),
                 ),
-              ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: const Text('Mis publicaciones'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const MyListingsPage()),
-              ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode_outlined),
+                  label: Text('Oscuro'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.settings_suggest_outlined),
+                  label: Text('Sistema'),
+                ),
+              ],
+              selected: {mode},
+              onSelectionChanged: (value) =>
+                  ref.read(themeModeProvider.notifier).setMode(value.first),
             ),
           ],
         ),
@@ -452,32 +711,7 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
-/// Seguridad y ciclo de vida de la cuenta (HU-29, HU-30, HU-31, HU-32).
-class _AppearanceCard extends ConsumerWidget {
-  const _AppearanceCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(themeModeProvider);
-    final isDark =
-        mode == ThemeMode.dark ||
-        (mode == ThemeMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-
-    return Card(
-      child: SwitchListTile(
-        secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode),
-        title: const Text('Tema oscuro'),
-        subtitle: const Text('Se guarda en este dispositivo'),
-        value: isDark,
-        onChanged: (value) => ref
-            .read(themeModeProvider.notifier)
-            .setMode(value ? ThemeMode.dark : ThemeMode.light),
-      ),
-    );
-  }
-}
-
+/// Seguridad y ciclo de vida de la cuenta (HU-29, HU-30, HU-31).
 class _SecurityCard extends StatelessWidget {
   const _SecurityCard();
 
@@ -562,30 +796,57 @@ class _SecurityTile extends StatelessWidget {
 }
 
 class _PermissionRow extends StatelessWidget {
-  const _PermissionRow({required this.label, required this.active});
+  const _PermissionRow({
+    required this.label,
+    required this.active,
+    this.reason,
+  });
 
   final String label;
   final bool active;
+
+  /// Motivo de la suspensión, si la hubo (HU-24).
+  final String? reason;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            active ? Icons.check_circle : Icons.cancel,
-            color: active ? scheme.primary : scheme.outline,
-            size: 20,
+          Row(
+            children: [
+              Icon(
+                active ? Icons.check_circle : Icons.cancel,
+                color: active ? scheme.primary : scheme.error,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(label),
+              const Spacer(),
+              Text(
+                active
+                    ? 'Activo'
+                    : (reason != null ? 'Suspendido' : 'Inactivo'),
+                style: TextStyle(
+                  color: active ? scheme.primary : scheme.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Text(label),
-          const Spacer(),
-          Text(
-            active ? 'Activo' : 'Inactivo',
-            style: TextStyle(color: active ? scheme.primary : scheme.outline),
-          ),
+          if (reason != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 28, top: 2),
+              child: Text(
+                'Motivo: $reason',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ),
         ],
       ),
     );

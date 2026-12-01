@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/connectivity_providers.dart';
 import '../../domain/account.dart';
 import '../../domain/auth_repository.dart';
 import '../../../rentals/domain/notification_service.dart';
@@ -16,7 +17,9 @@ final notificationEventStoreProvider = Provider<NotificationEventStore>((ref) {
 });
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
-  return RecordingNotificationService(ref.watch(notificationEventStoreProvider));
+  return RecordingNotificationService(
+    ref.watch(notificationEventStoreProvider),
+  );
 });
 
 /// Sesiones abiertas (HU-30).
@@ -26,7 +29,10 @@ final sessionsProvider = FutureProvider<List<ActiveSession>>((ref) {
 });
 
 /// Avisos de la cuenta (HU-27, HU-41, HU-52).
-final notificationsProvider = FutureProvider<List<AppNotification>>((ref) async {
+final notificationsProvider = FutureProvider<List<AppNotification>>((
+  ref,
+) async {
+  ref.watch(reconnectTickProvider);
   final user = ref.watch(authControllerProvider).user;
   final repository = ref.watch(accountRepositoryProvider);
   final store = ref.watch(notificationEventStoreProvider);
@@ -131,9 +137,7 @@ class AccountActions {
       if (_notificationStore.contains(notification.id)) {
         _notificationStore.markRead(notification.id);
       } else {
-        await _repository.markNotificationRead(
-          notificationId: notification.id,
-        );
+        await _repository.markNotificationRead(notificationId: notification.id);
       }
     }
     _ref.invalidate(notificationsProvider);
