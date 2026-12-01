@@ -33,6 +33,25 @@ class InvalidRentalTransition extends RentalException {
   const InvalidRentalTransition(super.message);
 }
 
+/// Unidades cobrables de un lapso según el periodo (HU-08, HU-13): horas,
+/// días o semanas, redondeando hacia arriba y con mínimo 1.
+int rentalUnits(RentalPeriod period, DateTime start, DateTime end) {
+  final minutes = end.difference(start).inMinutes;
+  if (minutes <= 0) return 1;
+  final perUnit = switch (period) {
+    RentalPeriod.hour => 60,
+    RentalPeriod.day => 60 * 24,
+    RentalPeriod.week => 60 * 24 * 7,
+  };
+  final units = (minutes / perUnit).ceil();
+  return units < 1 ? 1 : units;
+}
+
+/// La acción no está permitida para la cuenta (HU-05).
+class RentalNotAllowed extends RentalException {
+  const RentalNotAllowed(super.message);
+}
+
 /// Datos para solicitar una renta (HU-13).
 class RentalRequest {
   const RentalRequest({
@@ -40,7 +59,23 @@ class RentalRequest {
     required this.period,
     required this.startDate,
     required this.endDate,
+    this.listingTitle,
+    this.ownerId,
+    this.ownerName,
+    this.lateFeePerDay = 25,
+    this.unitPrice,
   });
+
+  /// Datos de la publicación (si se conocen) para que la renta quede ligada
+  /// a su Vendedor real (HU-12, HU-38) y a su cargo por retraso (HU-39).
+  final String? listingTitle;
+  final String? ownerId;
+  final String? ownerName;
+  final double lateFeePerDay;
+
+  /// Precio del periodo elegido según la publicación (HU-08). Si se omite
+  /// se usa una tarifa de referencia.
+  final double? unitPrice;
 
   final String listingId;
   final RentalPeriod period;
@@ -130,20 +165,51 @@ abstract interface class RentalRepository {
   });
 
   /// Registra la entrega del artículo al Rentador (HU-20, RN-05):
-  /// transiciona EN RECEPCIÓN → ENTREGADA → EN RENTA e invalida el QR
-  /// usado (HU-17). Lanza [InvalidRentalTransition] si no está en
-  /// EN RECEPCIÓN.
-  Future<Rental> deliverToRenter({required String rentalId});
+  /// transiciona EN RECEPCION → ENTREGADA → EN RENTA. Exige el token del QR
+  /// escaneado con éxito ([scannedToken]); sin él no hay entrega. Invalida
+  /// el QR de entrega y emite el QR de devolución (HU-17).
+  Future<Rental> deliverToRenter({
+    required String rentalId,
+    required String scannedToken,
+  });
 
-  /// Registra la devolución del Rentador y el retorno al Vendedor (HU-21):
-  /// transiciona EN RENTA → DEVUELTA → FINALIZADA.
+  /// Registra la devolución del Rentador en Recepción (HU-21):
+  /// EN RENTA → DEVUELTA. Calcula el cargo por retraso (HU-39) e invalida
+  /// el QR de devolución.
   Future<Rental> registerReturn({
     required String rentalId,
     required String itemCondition,
     DateTime? returnedAt,
-    double dailyLateFee = 25,
+    double? dailyLateFee,
   });
 
-  /// Marca la renta en estado INCIDENCIA al reportarse un problema (HU-22).
-  Future<Rental> markIncidence({required String rentalId});
+  /// Registra el retorno del artículo al Vendedor (HU-21):
+  /// DEVUELTA → FINALIZADA.
+  Future<Rental> returnToSeller({
+    required String rentalId,
+    required String handledBy,
+  });
+
+  /// Marca la renta en estado INCIDENCIA al reportarse un problema (HU-22)
+  /// y avisa a los involucrados.
+  Future<Rental> markIncidence({required String rentalId, String? reason});
+
+  /// Rechaza las solicitudes sin pagar de una publicación que dejó de estar
+  /// disponible y avisa a cada Rentador (HU-13).
+  Future<List<Rental>> rejectPendingForListing({
+    required String listingId,
+    required String reason,
+  });
+
+  /// Ids de publicaciones ocupadas en el lapso dado (HU-11).
+  Future<Set<String>> busyListingIds({
+    required DateTime from,
+    required DateTime to,
+  });
+
+  /// La publicación tiene rentas activas o pendientes (HU-07, RN-04).
+  Future<bool> hasBlockingRentals(String listingId);
+
+  /// El usuario participa en rentas aún abiertas (HU-31).
+  Future<bool> hasOpenRentalsForUser(String userId);
 }

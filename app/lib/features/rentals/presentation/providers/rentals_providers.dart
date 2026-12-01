@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/connectivity_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../data/auth_notification_service.dart';
 import '../../data/mock_rental_repository.dart';
@@ -25,6 +26,7 @@ final rentalRepositoryProvider = Provider<RentalRepository>(
 
 /// Rentas del Rentador autenticado (HU-13 a HU-16, HU-38).
 final myRentalsProvider = FutureProvider<List<Rental>>((ref) {
+  ref.watch(reconnectTickProvider);
   final user = ref.watch(authControllerProvider).user;
   if (user == null) return Future.value(const []);
   return ref.watch(rentalRepositoryProvider).listForRenter(user.id);

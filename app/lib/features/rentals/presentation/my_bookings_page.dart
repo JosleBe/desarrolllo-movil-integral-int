@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/widgets/async_state_views.dart';
+import '../../admin/presentation/incidence_form_page.dart';
 import '../../catalog/presentation/price_format.dart';
 import '../../chat/domain/chat_conversation.dart';
 import '../../chat/presentation/providers/chat_providers.dart';
@@ -15,231 +16,315 @@ import 'payment_page.dart';
 import 'providers/rental_actions.dart';
 import 'providers/rentals_providers.dart';
 import 'ticket_page.dart';
+import 'widgets/rental_widgets.dart';
 
-/// Rentas del Rentador con acciones según el estado (HU-14/15/16/38).
+/// Estados que se consideran "en curso" para el Rentador.
+const _activeStatuses = {
+  RentalStatus.pendingApproval,
+  RentalStatus.approved,
+  RentalStatus.requested,
+  RentalStatus.paid,
+  RentalStatus.confirmed,
+  RentalStatus.inReception,
+  RentalStatus.delivered,
+  RentalStatus.onRent,
+  RentalStatus.incident,
+};
+
+/// Rentas del Rentador con acciones según el estado (HU-14/15/16/38/39).
+///
+/// Con [readOnly] solo se consultan (perfil restringido, HU-04/05).
 class MyBookingsPage extends ConsumerWidget {
-  const MyBookingsPage({super.key});
+  const MyBookingsPage({this.readOnly = false, super.key});
+
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rentals = ref.watch(myRentalsProvider);
 
-    return Scaffold(
-      body: rentals.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          error: e,
-          onRetry: () => ref.invalidate(myRentalsProvider),
+    Widget list(List<Rental> items, String emptyMessage) {
+      if (items.isEmpty) {
+        return AppEmptyView(
+          icon: Icons.shopping_bag_outlined,
+          title: 'Nada por aquí',
+          message: emptyMessage,
+        );
+      }
+      return RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(myRentalsProvider);
+          await ref.read(myRentalsProvider.future);
+        },
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) =>
+              _BookingCard(rental: items[index], readOnly: readOnly),
         ),
-        data: (items) {
-          if (items.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'Aún no tienes solicitudes. Explora el catálogo y '
-                  'solicita la renta de un útil.',
-                  textAlign: TextAlign.center,
+      );
+    }
+
+    final body = AsyncContentView<List<Rental>>(
+      value: rentals,
+      onRetry: () => ref.invalidate(myRentalsProvider),
+      builder: (items) {
+        final active = items
+            .where((r) => _activeStatuses.contains(r.status))
+            .toList();
+        final past = items
+            .where((r) => !_activeStatuses.contains(r.status))
+            .toList();
+        return DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              TabBar(
+                tabs: [
+                  Tab(text: 'En curso (${active.length})'),
+                  Tab(text: 'Historial (${past.length})'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    list(
+                      active,
+                      'Aún no tienes solicitudes. Explora el catálogo y '
+                      'solicita la renta de un útil.',
+                    ),
+                    list(past, 'Tus rentas terminadas aparecerán aquí.'),
+                  ],
                 ),
               ),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) => _BookingTile(rental: items[index]),
-          );
-        },
-      ),
+            ],
+          ),
+        );
+      },
+    );
+
+    // Dentro del shell no lleva barra propia; desde el perfil sí.
+    if (!readOnly) return Scaffold(body: body);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mis solicitudes de renta')),
+      body: body,
     );
   }
 }
 
-class _BookingTile extends ConsumerWidget {
-  const _BookingTile({required this.rental});
+class _BookingCard extends ConsumerWidget {
+  const _BookingCard({required this.rental, required this.readOnly});
 
   final Rental rental;
+  final bool readOnly;
+
+  bool get _canReportIncidence => const {
+    RentalStatus.confirmed,
+    RentalStatus.inReception,
+    RentalStatus.onRent,
+    RentalStatus.returned,
+  }.contains(rental.status);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-
-    Color badgeColor;
-    if (rental.isPendingApproval) {
-      badgeColor = Colors.orange.shade800;
-    } else if (rental.isApproved) {
-      badgeColor = Colors.green.shade800;
-    } else if (rental.isRejected) {
-      badgeColor = Colors.red.shade800;
-    } else {
-      badgeColor = theme.colorScheme.primary;
-    }
+    final scheme = theme.colorScheme;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Text(rental.listingTitle, style: theme.textTheme.titleMedium),
-                Chip(
-                  label: Text(
-                    rental.status.label,
-                    style: TextStyle(
-                      color: badgeColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                    ),
-                  ),
-                  side: BorderSide(color: badgeColor),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${rental.period.label} · ${PriceFormat.money(rental.amount)}',
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Vendedor: ${rental.ownerName}',
-              style: theme.textTheme.bodySmall,
-            ),
-            if (rental.isPendingApproval) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.hourglass_empty,
-                      size: 16,
-                      color: Colors.orange.shade900,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Esperando aprobación del vendedor para habilitar el pago.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.orange.shade900,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (rental.isRejected) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+      child: InkWell(
+        onTap: () => context.push(AppRoutes.rentalDetail(rental.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.cancel,
-                          size: 16,
-                          color: Colors.red.shade900,
+                        Text(
+                          rental.listingTitle,
+                          style: theme.textTheme.titleMedium,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Solicitud rechazada por el Vendedor',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red.shade900,
-                            ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${rental.ownerName} · ${rental.period.label}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
-                    if (rental.rejectionReason != null &&
-                        rental.rejectionReason!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Motivo: ${rental.rejectionReason}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.red.shade900,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(child: StatusPill(status: rental.status)),
+                ],
               ),
-            ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (chatAllowedFor(rental.status))
-                  FilledButton.tonalIcon(
-                    onPressed: () => _openChat(context, ref),
-                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                    label: const Text('Chat'),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today_outlined,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
                   ),
-                if (rental.canPay)
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => PaymentPage(rental: rental),
-                      ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${formatDateTime(rental.startDate)} → '
+                      '${formatDateTime(rental.endDate)}',
+                      style: theme.textTheme.bodySmall,
                     ),
-                    icon: const Icon(Icons.payment, size: 18),
-                    label: const Text('Pagar'),
                   ),
-                if (rental.canCancel)
-                  TextButton.icon(
-                    onPressed: () => _cancel(context, ref),
-                    icon: const Icon(Icons.close, size: 18),
-                    label: const Text('Cancelar'),
+                  Text(
+                    PriceFormat.money(rental.amount),
+                    style: theme.textTheme.titleMedium,
                   ),
-                if (rental.ticket != null)
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TicketPage(rentalId: rental.id),
-                      ),
-                    ),
-                    icon: const Icon(Icons.qr_code, size: 18),
-                    label: const Text('Ver boleto'),
-                  ),
-                if (rental.status == RentalStatus.finished)
-                  FilledButton.tonalIcon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => ReviewFormPage(rental: rental),
-                      ),
-                    ),
-                    icon: const Icon(Icons.star_outline, size: 18),
-                    label: const Text('Calificar'),
-                  ),
+                ],
+              ),
+              if (rental.status == RentalStatus.onRent) ...[
+                const SizedBox(height: 10),
+                DueBadge(rental: rental),
               ],
-            ),
-          ],
+              ..._callouts(context),
+              if (!readOnly) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _actions(context, ref),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  List<Widget> _callouts(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget box(IconData icon, String text, Color bg, Color fg) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(text, style: TextStyle(fontSize: 13, color: fg)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (rental.isPendingApproval || rental.isRequested) {
+      return [
+        box(
+          Icons.hourglass_top_rounded,
+          'Esperando aprobación del vendedor para habilitar el pago.',
+          scheme.surfaceContainerHigh,
+          scheme.onSurface,
+        ),
+      ];
+    }
+    if (rental.isApproved) {
+      return [
+        box(
+          Icons.thumb_up_alt_outlined,
+          'Solicitud aprobada. Ya puedes pagar.',
+          scheme.primaryContainer,
+          scheme.onPrimaryContainer,
+        ),
+      ];
+    }
+    if (rental.isRejected) {
+      final reason = rental.rejectionReason;
+      return [
+        box(
+          Icons.block_rounded,
+          reason == null || reason.isEmpty
+              ? 'Solicitud rechazada.'
+              : 'Solicitud rechazada. Motivo: $reason',
+          scheme.errorContainer,
+          scheme.onErrorContainer,
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  List<Widget> _actions(BuildContext context, WidgetRef ref) {
+    return [
+      if (rental.canPay)
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PaymentPage(rental: rental),
+            ),
+          ),
+          icon: const Icon(Icons.payment, size: 18),
+          label: const Text('Pagar'),
+        ),
+      if (rental.activeTicket != null &&
+          rental.activeTicket!.isValidAt(DateTime.now()))
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TicketPage(rentalId: rental.id),
+            ),
+          ),
+          icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+          label: const Text('Ver boleto'),
+        ),
+      if (chatAllowedFor(rental.status))
+        OutlinedButton.icon(
+          onPressed: () => _openChat(context, ref),
+          icon: const Icon(Icons.chat_bubble_outline, size: 18),
+          label: const Text('Chat'),
+        ),
+      if (rental.isReturned)
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ReviewFormPage(rental: rental),
+            ),
+          ),
+          icon: const Icon(Icons.star_outline, size: 18),
+          label: const Text('Calificar'),
+        ),
+      if (_canReportIncidence)
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => IncidenceFormPage(
+                rentalId: rental.id,
+                rentalTitle: rental.listingTitle,
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.report_problem_outlined, size: 18),
+          label: const Text('Reportar problema'),
+        ),
+      if (rental.canCancel)
+        TextButton.icon(
+          onPressed: () => _cancel(context, ref),
+          icon: const Icon(Icons.close, size: 18),
+          label: const Text('Cancelar'),
+        ),
+    ];
   }
 
   Future<void> _openChat(BuildContext context, WidgetRef ref) async {
@@ -263,7 +348,7 @@ class _BookingTile extends ConsumerWidget {
         title: const Text('Cancelar solicitud'),
         content: const Text(
           '¿Seguro que quieres cancelar? El artículo volverá a estar '
-          'disponible.',
+          'disponible para esas fechas.',
         ),
         actions: [
           TextButton(

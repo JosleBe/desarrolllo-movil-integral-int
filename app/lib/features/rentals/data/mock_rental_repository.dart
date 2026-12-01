@@ -34,6 +34,16 @@ class MockRentalRepository implements RentalRepository {
     RentalStatus.onRent,
   };
 
+  /// Estados en los que el artículo está apartado o rentado; marcan la
+  /// publicación como no disponible (HU-11).
+  static const _occupyingStates = {
+    RentalStatus.paid,
+    RentalStatus.confirmed,
+    RentalStatus.inReception,
+    RentalStatus.delivered,
+    RentalStatus.onRent,
+  };
+
   final Map<String, Rental> _rentals = {};
   final Map<String, CreditBalance> _balances = {};
   int _idCounter = 0;
@@ -69,11 +79,11 @@ class MockRentalRepository implements RentalRepository {
       listingTitle: 'Multímetro digital',
       renterId: 'u-maria',
       renterName: 'María G.',
-      ownerId: 'u-demo',
-      ownerName: 'Usuario Demo',
+      ownerId: 'u-pedro',
+      ownerName: 'Pedro S.',
       period: RentalPeriod.day,
-      startDate: now,
-      endDate: now.add(const Duration(days: 3)),
+      startDate: now.add(const Duration(days: 2)),
+      endDate: now.add(const Duration(days: 5)),
       amount: 120,
       status: RentalStatus.confirmed,
       payment: Payment(reference: 'PAY-DEMO-002', amount: 120, paidAt: paidAt2),
@@ -86,11 +96,11 @@ class MockRentalRepository implements RentalRepository {
     final pending = Rental(
       id: _nextId(),
       listingId: 'l-1',
-      listingTitle: 'Bata de laboratorio',
+      listingTitle: 'Estuche de dibujo técnico',
       renterId: 'u-demo',
       renterName: 'Usuario Demo',
       ownerId: 'u-laura',
-      ownerName: 'Laura P.',
+      ownerName: 'Laura M.',
       period: RentalPeriod.day,
       startDate: now.add(const Duration(days: 1)),
       endDate: now.add(const Duration(days: 2)),
@@ -103,7 +113,7 @@ class MockRentalRepository implements RentalRepository {
     final finished = Rental(
       id: _nextId(),
       listingId: 'l-1',
-      listingTitle: 'Bata de laboratorio',
+      listingTitle: 'Estuche de dibujo técnico',
       renterId: 'u-demo',
       renterName: 'Usuario Demo',
       ownerId: 'u-laura',
@@ -155,18 +165,33 @@ class MockRentalRepository implements RentalRepository {
     final rental = Rental(
       id: _nextId(),
       listingId: request.listingId,
-      listingTitle: _titleFor(request.listingId),
+      listingTitle: request.listingTitle ?? _titleFor(request.listingId),
       renterId: renterId,
       renterName: renterName,
-      ownerId: 'u-demo',
-      ownerName: 'Usuario Demo',
+      ownerId: request.ownerId ?? 'u-demo',
+      ownerName: request.ownerName ?? 'Usuario Demo',
       period: request.period,
       startDate: request.startDate,
       endDate: request.endDate,
       amount: amount,
       status: RentalStatus.pendingApproval,
+      lateFeePerDay: request.lateFeePerDay,
+      history: [
+        RentalEvent(
+          status: RentalStatus.pendingApproval,
+          at: DateTime.now(),
+          actor: renterName,
+        ),
+      ],
     );
     _rentals[rental.id] = rental;
+    await _notificationService.notifyUser(
+      userId: rental.ownerId,
+      rental: rental,
+      title: 'Nueva solicitud de renta',
+      message: '$renterName quiere rentar "${rental.listingTitle}".',
+      type: NotificationType.rental,
+    );
     return rental;
   }
 
@@ -183,7 +208,7 @@ class MockRentalRepository implements RentalRepository {
         'Solo se pueden aprobar solicitudes pendientes',
       );
     }
-    final approved = rental.copyWith(status: RentalStatus.approved);
+    final approved = _move(rental, RentalStatus.approved, actor: 'Vendedor');
     _rentals[rentalId] = approved;
     await _notificationService.notifyStatus(
       rental: approved,
@@ -207,10 +232,12 @@ class MockRentalRepository implements RentalRepository {
         'Solo se pueden rechazar solicitudes pendientes',
       );
     }
-    final rejected = rental.copyWith(
-      status: RentalStatus.rejected,
-      rejectionReason: reason,
-    );
+    final rejected = _move(
+      rental,
+      RentalStatus.rejected,
+      actor: 'Vendedor',
+      note: reason,
+    ).copyWith(rejectionReason: reason);
     _rentals[rentalId] = rejected;
     await _notificationService.notifyStatus(
       rental: rejected,
@@ -266,13 +293,20 @@ class MockRentalRepository implements RentalRepository {
       paidAt: DateTime.now(),
       creditApplied: applied,
     );
-    final ticket = _generateTicket(rental);
-    final confirmed = rental.copyWith(
-      status: RentalStatus.confirmed,
-      payment: payment,
-      ticket: ticket,
-      creditApplied: applied,
-    );
+    // Pago exitoso: PAGADA y, al emitirse el boleto, CONFIRMADA (HU-14/15).
+    final paid = _move(
+      rental,
+      RentalStatus.paid,
+      actor: rental.renterName,
+      note: 'Ref. ${payment.reference}',
+    ).copyWith(payment: payment, creditApplied: applied);
+    final ticket = _generateTicket(paid);
+    final confirmed = _move(
+      paid,
+      RentalStatus.confirmed,
+      actor: 'Sistema',
+      note: 'Boleto QR emitido',
+    ).copyWith(ticket: ticket);
     _rentals[rentalId] = confirmed;
     await _notificationService.notifyPayment(rental: confirmed);
     return confirmed;
@@ -290,8 +324,17 @@ class MockRentalRepository implements RentalRepository {
         'Solo puedes cancelar una solicitud no pagada',
       );
     }
-    final cancelled = rental.copyWith(status: RentalStatus.cancelled);
+    final cancelled = _move(rental, RentalStatus.cancelled, actor: 'Rentador');
     _rentals[rentalId] = cancelled;
+    await _notificationService.notifyUser(
+      userId: cancelled.ownerId,
+      rental: cancelled,
+      title: 'Solicitud cancelada',
+      message:
+          '${cancelled.renterName} canceló su solicitud de '
+          '"${cancelled.listingTitle}".',
+      type: NotificationType.rental,
+    );
     return cancelled;
   }
 
@@ -321,12 +364,17 @@ class MockRentalRepository implements RentalRepository {
     }
 
     final ticket = rental.ticket;
-    final cancelled = rental.copyWith(
-      status: RentalStatus.cancelled,
-      ticket: ticket?.copyWith(used: true),
-      creditApplied: creditAmount,
-      qrInvalidated: true,
-    );
+    final cancelled =
+        _move(
+          rental,
+          RentalStatus.cancelled,
+          actor: 'Vendedor',
+          note: reason,
+        ).copyWith(
+          ticket: ticket?.copyWith(used: true),
+          creditApplied: creditAmount,
+          qrInvalidated: true,
+        );
     _rentals[rentalId] = cancelled;
     _applyCredit(
       userId: rental.renterId,
@@ -477,7 +525,10 @@ class MockRentalRepository implements RentalRepository {
   Future<Rental?> findByQrToken(String token) async {
     await Future<void>.delayed(_delay);
     for (final rental in _rentals.values) {
-      if (rental.ticket?.token == token) return rental;
+      if (rental.ticket?.token == token ||
+          rental.returnTicket?.token == token) {
+        return rental;
+      }
     }
     return null;
   }
@@ -498,26 +549,38 @@ class MockRentalRepository implements RentalRepository {
         'La renta debe estar confirmada para recibirse',
       );
     }
-    final updated = rental.copyWith(
-      status: RentalStatus.inReception,
-      itemConditionNote: itemCondition,
-      receivedBy: receivedBy,
-    );
+    final updated =
+        _move(
+          rental,
+          RentalStatus.inReception,
+          actor: receivedBy,
+          note: itemCondition,
+        ).copyWith(
+          itemConditionNote: itemCondition,
+          receivedBy: receivedBy,
+          receivedAt: DateTime.now(),
+        );
     _rentals[rentalId] = updated;
     return updated;
   }
 
   @override
-  Future<Rental> deliverToRenter({required String rentalId}) async {
+  Future<Rental> deliverToRenter({
+    required String rentalId,
+    required String scannedToken,
+  }) async {
     await Future<void>.delayed(_delay);
     final rental = _rentals[rentalId];
     if (rental == null) {
       throw const InvalidRentalTransition('La renta no existe');
     }
     final ticket = rental.ticket;
-    if (ticket == null || !ticket.isValidAt(DateTime.now())) {
+    // RN-05: solo con el QR de entrega escaneado y vigente.
+    if (ticket == null ||
+        ticket.token != scannedToken ||
+        !ticket.isValidAt(DateTime.now())) {
       throw const InvalidRentalTransition(
-        'Se requiere un QR válido para entregar el artículo',
+        'Se requiere escanear un QR válido para entregar el artículo',
       );
     }
     if (rental.status != RentalStatus.inReception) {
@@ -525,12 +588,21 @@ class MockRentalRepository implements RentalRepository {
         'El artículo debe estar en recepción para entregarse',
       );
     }
-    final updated = rental.copyWith(
-      status: RentalStatus.onRent,
+    final delivered = _move(rental, RentalStatus.delivered, actor: 'Recepción');
+    final onRent = _move(delivered, RentalStatus.onRent, actor: 'Sistema');
+    final updated = onRent.copyWith(
       ticket: ticket.copyWith(used: true),
       qrInvalidated: true,
+      returnTicket: _generateTicket(rental, phase: QrPhase.returnItem),
     );
     _rentals[rentalId] = updated;
+    await _notificationService.notifyStatus(
+      rental: updated,
+      message:
+          'Recibiste "${updated.listingTitle}". Devuélvelo antes del '
+          '${_fmt(updated.dueAt)} con tu QR de devolución.',
+      type: NotificationType.rental,
+    );
     return updated;
   }
 
@@ -539,7 +611,7 @@ class MockRentalRepository implements RentalRepository {
     required String rentalId,
     required String itemCondition,
     DateTime? returnedAt,
-    double dailyLateFee = 25,
+    double? dailyLateFee,
   }) async {
     await Future<void>.delayed(_delay);
     final rental = _rentals[rentalId];
@@ -556,7 +628,7 @@ class MockRentalRepository implements RentalRepository {
     final fee = LateFeeCalculator.calculate(
       dueAt: rental.dueAt,
       returnedAt: returnDate,
-      dailyFee: dailyLateFee,
+      dailyFee: dailyLateFee ?? rental.lateFeePerDay,
     );
     final available = _balances[rental.renterId]?.balance ?? 0;
     final applied = fee > 0 && available > 0
@@ -571,13 +643,20 @@ class MockRentalRepository implements RentalRepository {
       );
     }
 
-    final updated = rental.copyWith(
-      status: RentalStatus.finished,
-      itemConditionNote: itemCondition,
-      returnedAt: returnDate,
-      lateFee: fee,
-      creditApplied: applied,
-    );
+    final updated =
+        _move(
+          rental,
+          RentalStatus.returned,
+          actor: 'Recepción',
+          note: itemCondition,
+          at: returnDate,
+        ).copyWith(
+          itemConditionNote: itemCondition,
+          returnedAt: returnDate,
+          lateFee: fee,
+          creditApplied: applied,
+          returnTicket: rental.returnTicket?.copyWith(used: true),
+        );
     _rentals[rentalId] = updated;
     await _notificationService.notifyReturn(rental: updated, lateFee: fee);
     if (fee > 0) {
@@ -593,14 +672,135 @@ class MockRentalRepository implements RentalRepository {
   }
 
   @override
-  Future<Rental> markIncidence({required String rentalId}) async {
+  Future<Rental> returnToSeller({
+    required String rentalId,
+    required String handledBy,
+  }) async {
     await Future<void>.delayed(_delay);
     final rental = _rentals[rentalId];
     if (rental == null) {
       throw const InvalidRentalTransition('La renta no existe');
     }
-    final updated = rental.copyWith(status: RentalStatus.incident);
+    if (rental.status != RentalStatus.returned) {
+      throw const InvalidRentalTransition(
+        'El artículo debe estar devuelto para retornarlo al Vendedor',
+      );
+    }
+    final finished = _move(
+      rental,
+      RentalStatus.finished,
+      actor: handledBy,
+      note: 'Retornado al Vendedor',
+    );
+    _rentals[rentalId] = finished;
+    await _notificationService.notifyUser(
+      userId: finished.ownerId,
+      rental: finished,
+      title: 'Artículo retornado',
+      message:
+          'Recoge "${finished.listingTitle}" en Recepción. Renta finalizada.',
+      type: NotificationType.returned,
+    );
+    return finished;
+  }
+
+  @override
+  Future<List<Rental>> rejectPendingForListing({
+    required String listingId,
+    required String reason,
+  }) async {
+    final affected = _rentals.values
+        .where(
+          (r) =>
+              r.listingId == listingId &&
+              (r.status == RentalStatus.pendingApproval ||
+                  r.status == RentalStatus.approved ||
+                  r.status == RentalStatus.requested),
+        )
+        .toList();
+    final result = <Rental>[];
+    for (final rental in affected) {
+      final rejected = _move(
+        rental,
+        RentalStatus.rejected,
+        actor: 'Sistema',
+        note: reason,
+      ).copyWith(rejectionReason: reason);
+      _rentals[rental.id] = rejected;
+      result.add(rejected);
+      await _notificationService.notifyStatus(
+        rental: rejected,
+        message:
+            'Tu solicitud para "${rejected.listingTitle}" fue rechazada: '
+            '$reason',
+        type: NotificationType.rejected,
+      );
+    }
+    return result;
+  }
+
+  @override
+  Future<Set<String>> busyListingIds({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    return _rentals.values
+        .where(
+          (r) =>
+              _occupyingStates.contains(r.status) &&
+              _datesOverlap(r.startDate, r.endDate, from, to),
+        )
+        .map((r) => r.listingId)
+        .toSet();
+  }
+
+  @override
+  Future<bool> hasBlockingRentals(String listingId) async {
+    return _rentals.values.any(
+      (r) => r.listingId == listingId && _blockingStates.contains(r.status),
+    );
+  }
+
+  @override
+  Future<bool> hasOpenRentalsForUser(String userId) async {
+    return _rentals.values.any(
+      (r) =>
+          r.participantIds.contains(userId) &&
+          (_blockingStates.contains(r.status) ||
+              r.status == RentalStatus.returned ||
+              r.status == RentalStatus.incident),
+    );
+  }
+
+  @override
+  Future<Rental> markIncidence({
+    required String rentalId,
+    String? reason,
+  }) async {
+    await Future<void>.delayed(_delay);
+    final rental = _rentals[rentalId];
+    if (rental == null) {
+      throw const InvalidRentalTransition('La renta no existe');
+    }
+    final updated = _move(
+      rental,
+      RentalStatus.incident,
+      actor: 'Reporte',
+      note: reason,
+    );
     _rentals[rentalId] = updated;
+    // Aviso a los involucrados (HU-22).
+    for (final userId in updated.participantIds) {
+      await _notificationService.notifyUser(
+        userId: userId,
+        rental: updated,
+        title: 'Incidencia reportada',
+        message:
+            'Se reportó una incidencia en "${updated.listingTitle}"'
+            '${reason == null || reason.isEmpty ? '.' : ': $reason'}',
+        type: NotificationType.rental,
+      );
+    }
     return updated;
   }
 
@@ -636,7 +836,7 @@ class MockRentalRepository implements RentalRepository {
     );
   }
 
-  QrTicket _generateTicket(Rental rental) {
+  QrTicket _generateTicket(Rental rental, {QrPhase phase = QrPhase.pickup}) {
     final token =
         'QR-${rental.id}-${_tokenCounter++}-'
         '${DateTime.now().microsecondsSinceEpoch}';
@@ -644,10 +844,41 @@ class MockRentalRepository implements RentalRepository {
     return QrTicket(
       token: token,
       signature: signature,
-      phase: QrPhase.pickup,
+      phase: phase,
       issuedAt: DateTime.now(),
-      expiresAt: rental.endDate,
+      // El de devolución vale hasta 7 días después del vencimiento para
+      // poder registrar devoluciones tardías (HU-39).
+      expiresAt: phase == QrPhase.pickup
+          ? rental.endDate
+          : rental.endDate.add(const Duration(days: 7)),
     );
+  }
+
+  /// Aplica una transición y la agrega al historial de la renta.
+  Rental _move(
+    Rental rental,
+    RentalStatus status, {
+    String? actor,
+    String? note,
+    DateTime? at,
+  }) {
+    return rental.copyWith(
+      status: status,
+      history: [
+        ...rental.history,
+        RentalEvent(
+          status: status,
+          at: at ?? DateTime.now(),
+          actor: actor,
+          note: note,
+        ),
+      ],
+    );
+  }
+
+  static String _fmt(DateTime d) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
   }
 
   bool _datesOverlap(
@@ -660,12 +891,19 @@ class MockRentalRepository implements RentalRepository {
   }
 
   double _priceFor(RentalRequest request) {
-    final duration = request.endDate.difference(request.startDate);
-    return switch (request.period) {
-      RentalPeriod.hour => 30.0 * duration.inHours.clamp(1, 1000),
-      RentalPeriod.day => 25.0 * duration.inDays.clamp(1, 1000),
-      RentalPeriod.week => 120.0 * (duration.inDays / 7).ceil().clamp(1, 1000),
-    };
+    final units = rentalUnits(
+      request.period,
+      request.startDate,
+      request.endDate,
+    );
+    final unit =
+        request.unitPrice ??
+        switch (request.period) {
+          RentalPeriod.hour => 30.0,
+          RentalPeriod.day => 25.0,
+          RentalPeriod.week => 120.0,
+        };
+    return unit * units;
   }
 
   String _titleFor(String listingId) => 'Artículo $listingId';

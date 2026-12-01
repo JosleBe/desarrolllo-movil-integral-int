@@ -31,6 +31,10 @@ class Rental {
     this.lateFee = 0,
     this.creditApplied = 0,
     this.qrInvalidated = false,
+    this.lateFeePerDay = 25,
+    this.returnTicket,
+    this.receivedAt,
+    this.history = const [],
   });
 
   final String id;
@@ -74,9 +78,40 @@ class Rental {
   final double creditApplied;
   final bool qrInvalidated;
 
+  /// Cargo diario por retraso fijado en la publicación (HU-39).
+  final double lateFeePerDay;
+
+  /// QR de la fase de devolución, emitido al entregar el artículo (HU-17).
+  final QrTicket? returnTicket;
+
+  /// Momento en que Recepción recibió el artículo del Vendedor (HU-19).
+  final DateTime? receivedAt;
+
+  /// Historial de cambios de estado, del más antiguo al más reciente
+  /// (HU-14, HU-20, HU-21, HU-23).
+  final List<RentalEvent> history;
+
+  /// Boleto que el Rentador debe presentar ahora: el de devolución si ya
+  /// recibió el artículo, si no el de entrega.
+  QrTicket? get activeTicket => returnTicket ?? ticket;
+
+  /// Días restantes para devolver; negativo si ya venció (HU-39).
+  Duration timeLeft(DateTime now) => dueAt.difference(now);
+
+  /// Faltan menos de 24 h para la devolución (HU-39).
+  bool dueSoon(DateTime now) =>
+      status == RentalStatus.onRent &&
+      !isOverdue(now) &&
+      timeLeft(now) <= const Duration(hours: 24);
+
+  /// Ya venció la fecha de devolución (HU-39).
+  bool isOverdue(DateTime now) =>
+      status == RentalStatus.onRent && now.isAfter(dueAt);
+
   DateTime get dueAt => endDate;
 
-  bool get isReturned => status == RentalStatus.finished;
+  bool get isReturned =>
+      status == RentalStatus.returned || status == RentalStatus.finished;
 
   bool get hasLateFee => lateFee > 0;
 
@@ -111,6 +146,9 @@ class Rental {
     double? lateFee,
     double? creditApplied,
     bool? qrInvalidated,
+    QrTicket? returnTicket,
+    DateTime? receivedAt,
+    List<RentalEvent>? history,
   }) {
     return Rental(
       id: id,
@@ -134,6 +172,27 @@ class Rental {
       lateFee: lateFee ?? this.lateFee,
       creditApplied: creditApplied ?? this.creditApplied,
       qrInvalidated: qrInvalidated ?? this.qrInvalidated,
+      lateFeePerDay: lateFeePerDay,
+      returnTicket: returnTicket ?? this.returnTicket,
+      receivedAt: receivedAt ?? this.receivedAt,
+      history: history ?? this.history,
     );
   }
+}
+
+/// Cambio de estado registrado en el historial de una renta.
+class RentalEvent {
+  const RentalEvent({
+    required this.status,
+    required this.at,
+    this.actor,
+    this.note,
+  });
+
+  final RentalStatus status;
+  final DateTime at;
+
+  /// Quién provocó el cambio (rentador, vendedor, recepción, sistema).
+  final String? actor;
+  final String? note;
 }

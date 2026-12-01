@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/presentation/providers/auth_controller.dart';
 import '../../catalog/presentation/price_format.dart';
+import '../domain/credit_balance.dart';
 import '../domain/rental.dart';
 import '../domain/rental_repository.dart';
 import 'providers/rental_actions.dart';
+import 'providers/rentals_providers.dart';
 import 'ticket_page.dart';
+import 'widgets/rental_widgets.dart';
 
-/// Pago de una renta (HU-14).
+/// Pago de una renta (HU-14, HU-40).
 ///
 /// Simula la pasarela: un interruptor permite forzar un pago fallido para
-/// probar el reintento. Con éxito, la renta pasa a CONFIRMADA, se genera
-/// el boleto con QR y se navega a verlo.
+/// probar el reintento (la renta sigue sin confirmar). Si el Rentador tiene
+/// saldo a favor puede aplicarlo como descuento (HU-40). Con éxito, la
+/// renta pasa a PAGADA y CONFIRMADA y se abre el boleto con QR.
 class PaymentPage extends ConsumerStatefulWidget {
   const PaymentPage({required this.rental, super.key});
 
@@ -23,30 +28,38 @@ class PaymentPage extends ConsumerStatefulWidget {
 
 class _PaymentPageState extends ConsumerState<PaymentPage> {
   bool _paying = false;
-  // Simulación: cuando está en false, el pago falla para probar reintento.
   bool _simulateSuccess = true;
+  bool _useCredit = false;
+  String? _lastError;
 
-  Future<void> _pay() async {
-    setState(() => _paying = true);
+  Future<void> _pay(double credit) async {
+    setState(() {
+      _paying = true;
+      _lastError = null;
+    });
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
-      final confirmed = await ref.read(rentalActionsProvider).pay(
+      final confirmed = await ref
+          .read(rentalActionsProvider)
+          .pay(
             widget.rental.id,
             forceSuccess: _simulateSuccess,
+            useCredit: credit,
           );
       if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(content: Text('Pago confirmado. Boleto generado.')),
       );
-      // Reemplaza esta pantalla por el boleto con QR.
       navigator.pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) => TicketPage(rentalId: confirmed.id),
         ),
       );
     } on RentalException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      setState(() => _lastError = e.message);
+    } on InsufficientCredit catch (e) {
+      setState(() => _lastError = e.message);
     } finally {
       if (mounted) setState(() => _paying = false);
     }
@@ -56,67 +69,170 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
   Widget build(BuildContext context) {
     final rental = widget.rental;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final userId = ref.watch(authControllerProvider).user?.id ?? '';
+    final balance =
+        ref.watch(creditBalanceProvider(userId)).value?.balance ?? 0;
+    final credit = _useCredit
+        ? (balance < rental.amount ? balance : rental.amount)
+        : 0.0;
+    final total = rental.amount - credit;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pagar renta')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Resumen',
-                            style: theme.textTheme.titleMedium,
+                          Text('Resumen', style: theme.textTheme.titleMedium),
+                          const SizedBox(height: 8),
+                          InfoRow(
+                            label: 'Artículo',
+                            value: rental.listingTitle,
                           ),
-                          const SizedBox(height: 12),
-                          _Row(label: 'Artículo', value: rental.listingTitle),
-                          _Row(label: 'Periodo', value: rental.period.label),
-                          _Row(
-                            label: 'Total a pagar',
+                          InfoRow(label: 'Periodo', value: rental.period.label),
+                          InfoRow(
+                            label: 'Desde',
+                            value: formatDateTime(rental.startDate),
+                          ),
+                          InfoRow(
+                            label: 'Hasta',
+                            value: formatDateTime(rental.endDate),
+                          ),
+                          InfoRow(
+                            label: 'Subtotal',
                             value: PriceFormat.money(rental.amount),
-                            emphasize: true,
+                          ),
+                          if (credit > 0)
+                            InfoRow(
+                              label: 'Saldo a favor',
+                              value: '- ${PriceFormat.money(credit)}',
+                            ),
+                          const Divider(height: 24),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Total',
+                                  style: theme.textTheme.titleLarge,
+                                ),
+                              ),
+                              Text(
+                                PriceFormat.money(total),
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  // Interruptor de simulación (solo para pruebas sin
-                  // pasarela real).
-                  SwitchListTile(
-                    title: const Text('Simular pago exitoso'),
-                    subtitle: const Text(
-                      'Desactívalo para probar un pago fallido y el '
-                      'reintento.',
+                  const SizedBox(height: 12),
+                  if (balance > 0)
+                    Card(
+                      child: SwitchListTile(
+                        secondary: const Icon(
+                          Icons.account_balance_wallet_outlined,
+                        ),
+                        title: const Text('Usar mi saldo a favor'),
+                        subtitle: Text(
+                          'Disponible: ${PriceFormat.money(balance)}',
+                        ),
+                        value: _useCredit,
+                        onChanged: _paying
+                            ? null
+                            : (v) => setState(() => _useCredit = v),
+                      ),
                     ),
-                    value: _simulateSuccess,
-                    onChanged: _paying
-                        ? null
-                        : (v) => setState(() => _simulateSuccess = v),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: SwitchListTile(
+                      secondary: const Icon(Icons.science_outlined),
+                      title: const Text('Simular pago exitoso'),
+                      subtitle: const Text(
+                        'Desactívalo para probar un pago fallido y el '
+                        'reintento.',
+                      ),
+                      value: _simulateSuccess,
+                      onChanged: _paying
+                          ? null
+                          : (v) => setState(() => _simulateSuccess = v),
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  if (_lastError != null) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      liveRegion: true,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                color: scheme.onErrorContainer,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '$_lastError Tu renta sigue sin '
+                                  'confirmar; puedes reintentar.',
+                                  style: TextStyle(
+                                    color: scheme.onErrorContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: _paying ? null : _pay,
+                    onPressed: _paying ? null : () => _pay(credit),
                     icon: _paying
                         ? const SizedBox.square(
                             dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.payment),
+                        : Icon(
+                            _lastError == null
+                                ? Icons.lock_outline_rounded
+                                : Icons.refresh,
+                          ),
                     label: Text(
                       _paying
                           ? 'Procesando...'
-                          : 'Pagar ${PriceFormat.money(rental.amount)}',
+                          : (_lastError == null
+                                ? 'Pagar ${PriceFormat.money(total)}'
+                                : 'Reintentar pago'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pago procesado de forma segura. Recibirás tu boleto QR '
+                    'al confirmarse.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -124,38 +240,6 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasize;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = emphasize
-        ? theme.textTheme.titleMedium?.copyWith(
-            color: theme.colorScheme.primary,
-          )
-        : theme.textTheme.bodyMedium;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: style),
-          Text(value, style: style),
-        ],
       ),
     );
   }

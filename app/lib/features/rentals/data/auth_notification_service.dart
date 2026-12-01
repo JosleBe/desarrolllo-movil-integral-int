@@ -88,4 +88,21 @@ class AuthNotificationService implements NotificationService {
       type: NotificationType.rental,
     );
   }
+
+  @override
+  Future<void> notifyUser({
+    required String userId,
+    required Rental rental,
+    required String title,
+    required String message,
+    required NotificationType type,
+  }) {
+    return _authRepository.notifyUser(
+      userId: userId,
+      title: title,
+      message: message,
+      type: type,
+      rentalId: rental.id,
+    );
+  }
 }

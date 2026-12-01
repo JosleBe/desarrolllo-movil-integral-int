@@ -96,6 +96,16 @@ abstract interface class NotificationService {
     required Rental rental,
     required String message,
   });
+
+  /// Aviso a cualquier participante de la renta (vendedor, rentador)
+  /// (HU-22, HU-38, HU-52).
+  Future<void> notifyUser({
+    required String userId,
+    required Rental rental,
+    required String title,
+    required String message,
+    required NotificationType type,
+  });
 }
 
 class RecordingNotificationService implements NotificationService {
@@ -189,6 +199,27 @@ class RecordingNotificationService implements NotificationService {
       rental: rental,
       message: message,
       type: NotificationType.system,
+    );
+  }
+
+  @override
+  Future<void> notifyUser({
+    required String userId,
+    required Rental rental,
+    required String title,
+    required String message,
+    required NotificationType type,
+  }) async {
+    store?.add(
+      NotificationRecord(
+        id: store!.nextId(),
+        userId: userId,
+        title: title,
+        message: message,
+        type: type,
+        targetId: rental.id,
+        createdAt: DateTime.now(),
+      ),
     );
   }
 }
