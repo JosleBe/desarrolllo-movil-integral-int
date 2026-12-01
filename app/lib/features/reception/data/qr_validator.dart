@@ -18,6 +18,21 @@ class QrValidator {
     return _validate(rawPayload, QrPhase.pickup);
   }
 
+  /// Fase esperada en el escaneo de devolución (HU-21).
+  Future<QrValidationResult> validateForReturn(String rawPayload) {
+    return _validate(rawPayload, QrPhase.returnItem);
+  }
+
+  /// Acepta el QR de cualquier fase: lo usa la pantalla de escaneo para
+  /// decidir la acción según la fase del boleto.
+  Future<QrValidationResult> validateAny(String rawPayload) {
+    final parts = rawPayload.trim().split('|');
+    final phase = parts.length == 4
+        ? QrPhase.values.where((p) => p.name == parts[2]).firstOrNull
+        : null;
+    return _validate(rawPayload, phase ?? QrPhase.pickup);
+  }
+
   Future<QrValidationResult> _validate(
     String rawPayload,
     QrPhase expectedPhase,
@@ -34,7 +49,9 @@ class QrValidator {
     final signature = parts[3];
 
     final rental = await _rentals.findByQrToken(token);
-    final ticket = rental?.ticket;
+    final ticket = rental?.ticket?.token == token
+        ? rental?.ticket
+        : rental?.returnTicket;
     if (rental == null || ticket == null) {
       return const QrRejected(QrRejectionReason.notFound);
     }
@@ -54,7 +71,7 @@ class QrValidator {
     return switch (state) {
       QrState.used => const QrRejected(QrRejectionReason.alreadyUsed),
       QrState.expired => const QrRejected(QrRejectionReason.expired),
-      QrState.valid => QrValid(rental),
+      QrState.valid => QrValid(rental, token: token, phase: ticket.phase),
     };
   }
 }

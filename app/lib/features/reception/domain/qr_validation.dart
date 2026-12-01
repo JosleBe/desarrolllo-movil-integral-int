@@ -1,3 +1,4 @@
+import '../../rentals/domain/qr_ticket.dart';
 import '../../rentals/domain/rental.dart';
 
 /// Motivo por el que un QR es rechazado en Recepción (HU-17, HU-18).
@@ -23,8 +24,14 @@ sealed class QrValidationResult {
 
 /// QR válido: expone la renta para mostrar artículo, rentador y vendedor.
 class QrValid extends QrValidationResult {
-  const QrValid(this.rental);
+  const QrValid(this.rental, {this.token, this.phase});
   final Rental rental;
+
+  /// Token del QR escaneado; habilita la entrega (RN-05).
+  final String? token;
+
+  /// Fase del boleto escaneado.
+  final QrPhase? phase;
 }
 
 /// QR rechazado con un motivo (falso, vencido, de otra fase, usado...).
