@@ -20,6 +20,7 @@ class Listing {
     this.available = true,
     this.hasActiveRentals = false,
     this.featured = false,
+    this.lateFeePerDay = 25,
   });
 
   final String id;
@@ -54,6 +55,10 @@ class Listing {
   /// Se muestra en la sección de destacados del inicio (HU-35).
   final bool featured;
 
+  /// Cargo por día de retraso en la devolución, configurable por el Vendedor
+  /// (HU-39).
+  final double lateFeePerDay;
+
   bool get isActive => status == ListingStatus.active;
 
   /// Rentable solo si está activa y disponible.
@@ -74,6 +79,7 @@ class Listing {
     bool? available,
     bool? hasActiveRentals,
     bool? featured,
+    double? lateFeePerDay,
   }) {
     return Listing(
       id: id,
@@ -89,6 +95,7 @@ class Listing {
       available: available ?? this.available,
       hasActiveRentals: hasActiveRentals ?? this.hasActiveRentals,
       featured: featured ?? this.featured,
+      lateFeePerDay: lateFeePerDay ?? this.lateFeePerDay,
     );
   }
 

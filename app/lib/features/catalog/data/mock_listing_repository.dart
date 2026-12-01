@@ -38,7 +38,7 @@ class MockListingRepository implements ListingRepository {
       ),
       Listing(
         id: _nextId(),
-        ownerId: 'u-otro',
+        ownerId: 'u-laura',
         ownerName: 'Laura M.',
         title: 'Estuche de dibujo técnico',
         description:
@@ -50,7 +50,7 @@ class MockListingRepository implements ListingRepository {
       ),
       Listing(
         id: _nextId(),
-        ownerId: 'u-otro',
+        ownerId: 'u-laura',
         ownerName: 'Laura M.',
         title: 'Laptop Dell para prácticas',
         description: 'Laptop i5, 8GB RAM. Para prácticas y presentaciones.',
@@ -70,9 +70,9 @@ class MockListingRepository implements ListingRepository {
         description: 'Multímetro para prácticas de electrónica y circuitos.',
         category: Category.multimeter,
         condition: ItemCondition.good,
-          prices: const [PriceOption(period: RentalPeriod.day, amount: 40)],
-          featured: true,
-        ),
+        prices: const [PriceOption(period: RentalPeriod.day, amount: 40)],
+        featured: true,
+      ),
       Listing(
         id: _nextId(),
         ownerId: 'u-demo',
@@ -157,6 +157,7 @@ class MockListingRepository implements ListingRepository {
       condition: draft.condition,
       prices: draft.prices,
       imageUrls: draft.imageUrls,
+      lateFeePerDay: draft.lateFeePerDay,
     );
     _listings[listing.id] = listing;
     return listing;
@@ -177,6 +178,7 @@ class MockListingRepository implements ListingRepository {
       condition: draft.condition,
       prices: draft.prices,
       imageUrls: draft.imageUrls,
+      lateFeePerDay: draft.lateFeePerDay,
     );
     _listings[listingId] = updated;
     return updated;
@@ -272,8 +274,9 @@ class MockListingRepository implements ListingRepository {
 
   @override
   Future<List<Listing>> featured({int limit = 4}) async {
-    final items = _listings.values.where((l) => l.isActive && l.featured).toList()
-      ..sort((a, b) => a.title.compareTo(b.title));
+    final items =
+        _listings.values.where((l) => l.isActive && l.featured).toList()
+          ..sort((a, b) => a.title.compareTo(b.title));
     return items.take(limit).toList();
   }
 

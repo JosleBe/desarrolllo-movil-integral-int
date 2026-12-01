@@ -17,8 +17,8 @@ class FavoriteButton extends ConsumerWidget {
     return IconButton(
       tooltip: selected ? 'Quitar de favoritos' : 'Agregar a favoritos',
       icon: Icon(
-        selected ? Icons.favorite : Icons.favorite_border,
-        color: selected ? Theme.of(context).colorScheme.error : null,
+        selected ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        color: selected ? const Color(0xFFFF4D4F) : null,
       ),
       onPressed: () => ref
           .read(favoriteActionsProvider)

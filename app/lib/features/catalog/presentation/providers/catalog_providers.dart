@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/connectivity_providers.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../rentals/presentation/providers/rentals_providers.dart';
 import '../../data/mock_category_repository.dart';
 import '../../data/mock_listing_repository.dart';
 import '../../domain/catalog_enums.dart';
@@ -24,6 +27,7 @@ final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
 });
 
 final categoriesProvider = FutureProvider<List<CategoryInfo>>((ref) {
+  ref.watch(reconnectTickProvider);
   return ref.watch(categoryRepositoryProvider).listWithCounts();
 });
 
@@ -68,21 +72,61 @@ class CatalogFiltersController extends Notifier<CatalogFilters> {
   void clear() => state = const CatalogFilters();
 }
 
+/// Lapso consultado para la disponibilidad (HU-11). `null` = ahora.
+final availabilityRangeProvider =
+    NotifierProvider<AvailabilityRangeController, DateTimeRange?>(
+      AvailabilityRangeController.new,
+    );
+
+class AvailabilityRangeController extends Notifier<DateTimeRange?> {
+  @override
+  DateTimeRange? build() => null;
+
+  void set(DateTimeRange? range) => state = range;
+}
+
+/// Marca como no disponibles las publicaciones ocupadas por una renta en
+/// el lapso consultado (HU-11). Sin lapso, se evalúa el momento actual.
+Future<List<Listing>> _withAvailability(Ref ref, List<Listing> listings) async {
+  final range = ref.watch(availabilityRangeProvider);
+  final now = DateTime.now();
+  final busy = await ref
+      .watch(rentalRepositoryProvider)
+      .busyListingIds(
+        from: range?.start ?? now,
+        to: range?.end ?? now.add(const Duration(minutes: 1)),
+      );
+  return [
+    for (final listing in listings)
+      busy.contains(listing.id) ? listing.copyWith(available: false) : listing,
+  ];
+}
+
 /// Resultado de la búsqueda del catálogo según los filtros activos (HU-10).
 ///
-/// Se recalcula automáticamente cuando cambian los filtros.
-final catalogResultsProvider = FutureProvider<List<Listing>>((ref) {
+/// Se recalcula automáticamente cuando cambian los filtros, el lapso de
+/// disponibilidad o las rentas (se invalida tras cada acción y en la
+/// consulta periódica, HU-11).
+final catalogResultsProvider = FutureProvider<List<Listing>>((ref) async {
+  ref.watch(reconnectTickProvider);
   final filters = ref.watch(catalogFiltersProvider);
   final repository = ref.watch(listingRepositoryProvider);
-  return repository.search(filters);
+  final found = await repository.search(
+    filters.onlyAvailable ? filters.copyWith(onlyAvailable: false) : filters,
+  );
+  final withAvailability = await _withAvailability(ref, found);
+  if (!filters.onlyAvailable) return withAvailability;
+  return withAvailability.where((l) => l.available).toList();
 });
 
-/// Detalle de una publicación por id.
+/// Detalle de una publicación por id, con disponibilidad actual (HU-11).
 final listingDetailProvider = FutureProvider.family<Listing?, String>((
   ref,
   id,
-) {
-  return ref.watch(listingRepositoryProvider).findById(id);
+) async {
+  final listing = await ref.watch(listingRepositoryProvider).findById(id);
+  if (listing == null) return null;
+  return (await _withAvailability(ref, [listing])).first;
 });
 
 /// Publicaciones del usuario autenticado (panel "Mis publicaciones", HU-07).
@@ -113,12 +157,15 @@ final favoritesProvider = FutureProvider<List<Listing>>((ref) async {
 
 /// Destacados del inicio (HU-35).
 final featuredListingsProvider = FutureProvider<List<Listing>>((ref) {
+  ref.watch(reconnectTickProvider);
   return ref.watch(listingRepositoryProvider).featured();
 });
 
 /// Relacionados de una publicación (HU-35).
-final relatedListingsProvider =
-    FutureProvider.family<List<Listing>, String>((ref, id) {
+final relatedListingsProvider = FutureProvider.family<List<Listing>, String>((
+  ref,
+  id,
+) {
   return ref.watch(listingRepositoryProvider).related(id);
 });
 
@@ -133,11 +180,9 @@ class FavoriteActions {
   Future<void> toggle(String listingId, {required bool favorite}) async {
     final user = _ref.read(authControllerProvider).user;
     if (user == null) return;
-    await _ref.read(listingRepositoryProvider).setFavorite(
-      userId: user.id,
-      listingId: listingId,
-      favorite: favorite,
-    );
+    await _ref
+        .read(listingRepositoryProvider)
+        .setFavorite(userId: user.id, listingId: listingId, favorite: favorite);
     _ref.invalidate(favoriteIdsProvider);
     _ref.invalidate(favoritesProvider);
   }

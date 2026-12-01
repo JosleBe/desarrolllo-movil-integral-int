@@ -23,6 +23,12 @@ class NotListingOwner extends CatalogException {
     : super('Solo puedes modificar tus propias publicaciones');
 }
 
+/// La cuenta no tiene el permiso de Vendedor activo (HU-05, HU-06).
+class SellerPermissionRequired extends CatalogException {
+  const SellerPermissionRequired()
+    : super('Necesitas el permiso de Vendedor activo para publicar');
+}
+
 /// Datos de entrada para crear o editar una publicación (HU-06, HU-08).
 class ListingDraft {
   const ListingDraft({
@@ -32,6 +38,7 @@ class ListingDraft {
     required this.condition,
     required this.prices,
     this.imageUrls = const [],
+    this.lateFeePerDay = 25,
   });
 
   final String title;
@@ -40,6 +47,7 @@ class ListingDraft {
   final ItemCondition condition;
   final List<PriceOption> prices;
   final List<String> imageUrls;
+  final double lateFeePerDay;
 }
 
 /// Contrato del catálogo (capa domain).
