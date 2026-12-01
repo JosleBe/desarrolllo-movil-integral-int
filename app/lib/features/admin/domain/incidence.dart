@@ -12,6 +12,7 @@ enum IncidenceType {
 /// Estado de una incidencia (HU-23).
 enum IncidenceStatus {
   open('Abierta'),
+  inReview('En revisión'),
   resolved('Resuelta');
 
   const IncidenceStatus(this.label);
@@ -52,7 +53,7 @@ class Incidence {
   final String? resolution;
   final DateTime? resolvedAt;
 
-  bool get isOpen => status == IncidenceStatus.open;
+  bool get isOpen => status != IncidenceStatus.resolved;
 
   Incidence copyWith({
     IncidenceStatus? status,

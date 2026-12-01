@@ -65,6 +65,13 @@ class AuditFiltersController extends Notifier<AuditFilters> {
     to: state.to,
   );
 
+  void setRange(DateTime? from, DateTime? to) => state = AuditFilters(
+    actor: state.actor,
+    action: state.action,
+    from: from,
+    to: to,
+  );
+
   void setAction(AuditAction? action) => state = AuditFilters(
     actor: state.actor,
     action: action,
@@ -74,6 +81,23 @@ class AuditFiltersController extends Notifier<AuditFilters> {
 
   void clear() => state = const AuditFilters();
 }
+
+/// Cambios de permisos de un usuario con su motivo, más reciente primero
+/// (HU-24: el usuario ve por qué se suspendió su permiso).
+final permissionHistoryProvider =
+    FutureProvider.family<List<AuditEntry>, String>((ref, userId) async {
+      final all = await ref
+          .watch(auditRepositoryProvider)
+          .query(const AuditFilters());
+      return all
+          .where(
+            (e) =>
+                e.subjectId == userId &&
+                (e.action == AuditAction.permissionSuspended ||
+                    e.action == AuditAction.permissionReactivated),
+          )
+          .toList();
+    });
 
 final auditEntriesProvider = FutureProvider<List<AuditEntry>>((ref) {
   final filters = ref.watch(auditFiltersProvider);
@@ -124,6 +148,24 @@ class AdminActions {
     _ref.invalidate(auditEntriesProvider);
   }
 
+  /// Cambia el estado de una incidencia (p. ej. En revisión) (HU-23).
+  Future<void> updateIncidenceStatus({
+    required String incidenceId,
+    required IncidenceStatus status,
+    String? note,
+  }) async {
+    await _ref
+        .read(incidenceRepositoryProvider)
+        .updateStatus(
+          incidenceId: incidenceId,
+          status: status,
+          changedBy: _adminName,
+          note: note,
+        );
+    _ref.invalidate(incidencesProvider);
+    _ref.invalidate(auditEntriesProvider);
+  }
+
   /// Suspende un permiso con motivo obligatorio (HU-24, RN-03). Registra en
   /// la bitácora y no afecta al otro permiso (RN-02). Lanza [ReasonRequired]
   /// si el motivo está vacío.
@@ -144,15 +186,22 @@ class AdminActions {
       to: 'Suspendido',
       reason: reason.trim(),
     );
+    await _notifyPermission(
+      user,
+      'Permiso de ${permission.label} suspendido',
+      'Motivo: ${reason.trim()}',
+    );
     _refreshAdmin();
   }
 
-  /// Reactiva un permiso individual (HU-25). Queda registrado en bitácora.
+  /// Reactiva un permiso individual (HU-25). Queda registrado en bitácora
+  /// con fecha, administrador y motivo (obligatorio).
   Future<void> reactivatePermission({
     required User user,
     required ManagedPermission permission,
-    String? reason,
+    required String reason,
   }) async {
+    if (reason.trim().isEmpty) throw const ReasonRequired();
     await _ref
         .read(authRepositoryProvider)
         .setPermission(userId: user.id, permission: permission, active: true);
@@ -162,7 +211,12 @@ class AdminActions {
       action: AuditAction.permissionReactivated,
       from: 'Suspendido',
       to: 'Activo',
-      reason: reason?.trim(),
+      reason: reason.trim(),
+    );
+    await _notifyPermission(
+      user,
+      'Permiso de ${permission.label} reactivado',
+      'Motivo: ${reason.trim()}',
     );
     _refreshAdmin();
   }
@@ -177,6 +231,7 @@ class AdminActions {
         .read(listingRepositoryProvider)
         .moderatePause(listingId: listing.id, reason: reason.trim());
     await _recordModeration(listing, reason.trim(), 'Pausada');
+    await _rejectPending(listing);
     await _notifyOwner(listing, 'Tu publicación fue pausada', reason.trim());
     _refreshModeration();
   }
@@ -191,8 +246,22 @@ class AdminActions {
         .read(listingRepositoryProvider)
         .moderateRemove(listingId: listing.id, reason: reason.trim());
     await _recordModeration(listing, reason.trim(), 'Eliminada');
+    await _rejectPending(listing);
     await _notifyOwner(listing, 'Tu publicación fue retirada', reason.trim());
     _refreshModeration();
+  }
+
+  /// HU-13: si el artículo deja de estar disponible, las solicitudes sin
+  /// pagar pasan a RECHAZADA y se avisa al Rentador.
+  Future<void> _rejectPending(Listing listing) async {
+    await _ref
+        .read(rentalRepositoryProvider)
+        .rejectPendingForListing(
+          listingId: listing.id,
+          reason: 'El artículo ya no está disponible',
+        );
+    _ref.invalidate(myRentalsProvider);
+    _ref.invalidate(sellerRentalsProvider);
   }
 
   /// HU-27: el Vendedor recibe el motivo de la moderación como aviso.
@@ -202,11 +271,13 @@ class AdminActions {
     String reason,
   ) async {
     try {
-      await _ref.read(authRepositoryProvider).notifyUser(
-        userId: listing.ownerId,
-        title: title,
-        message: '${listing.title}. Motivo: $reason',
-      );
+      await _ref
+          .read(authRepositoryProvider)
+          .notifyUser(
+            userId: listing.ownerId,
+            title: title,
+            message: '${listing.title}. Motivo: $reason',
+          );
       _ref.invalidate(notificationsProvider);
     } on Exception {
       // La moderación ya se aplicó: un fallo al notificar no la revierte.
@@ -247,7 +318,10 @@ class AdminActions {
     _refreshCategories();
   }
 
-  Future<void> renameCategory(CategoryInfo category, CategoryDraft draft) async {
+  Future<void> renameCategory(
+    CategoryInfo category,
+    CategoryDraft draft,
+  ) async {
     final updated = await _ref
         .read(categoryRepositoryProvider)
         .rename(category.id, draft);
@@ -270,11 +344,9 @@ class AdminActions {
     if (!active && (reason == null || reason.trim().isEmpty)) {
       throw const ReasonRequired();
     }
-    final updated = await _ref.read(categoryRepositoryProvider).setActive(
-          id: category.id,
-          active: active,
-          reason: reason?.trim(),
-        );
+    final updated = await _ref
+        .read(categoryRepositoryProvider)
+        .setActive(id: category.id, active: active, reason: reason?.trim());
     await _recordCategoryChange(
       category: updated,
       action: active
@@ -341,12 +413,30 @@ class AdminActions {
         previousState: from,
         newState: to,
         reason: reason,
+        subjectId: user.id,
       ),
     );
+  }
+
+  /// El usuario ve el cambio de su permiso y el motivo (HU-24).
+  Future<void> _notifyPermission(
+    User user,
+    String title,
+    String message,
+  ) async {
+    try {
+      await _ref
+          .read(authRepositoryProvider)
+          .notifyUser(userId: user.id, title: title, message: message);
+      _ref.invalidate(notificationsProvider);
+    } on Exception {
+      // El cambio de permiso ya se aplicó.
+    }
   }
 
   void _refreshAdmin() {
     _ref.invalidate(adminUsersProvider);
     _ref.invalidate(auditEntriesProvider);
+    _ref.invalidate(permissionHistoryProvider);
   }
 }

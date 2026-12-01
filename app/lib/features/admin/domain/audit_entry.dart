@@ -12,7 +12,9 @@ enum AuditAction {
   accountReported('Cuenta reportada'),
   messageReported('Mensaje reportado'),
   reportResolved('Reporte resuelto'),
-  reportDismissed('Reporte descartado');
+  reportDismissed('Reporte descartado'),
+  incidenceUpdated('Incidencia actualizada'),
+  creditMovement('Movimiento de saldo');
 
   const AuditAction(this.label);
   final String label;
@@ -33,6 +35,7 @@ class AuditEntry {
     this.previousState,
     this.newState,
     this.reason,
+    this.subjectId,
   });
 
   final String id;
@@ -52,4 +55,8 @@ class AuditEntry {
 
   /// Motivo asociado (obligatorio en suspensiones, RN-03).
   final String? reason;
+
+  /// Id del usuario afectado, si aplica (HU-24: el usuario consulta el
+  /// motivo de su suspensión).
+  final String? subjectId;
 }

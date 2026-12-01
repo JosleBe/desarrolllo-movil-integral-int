@@ -39,6 +39,15 @@ abstract interface class IncidenceRepository {
   /// Lista todas las incidencias (panel del Administrador, HU-23).
   Future<List<Incidence>> listAll();
 
+  /// Cambia el estado de una incidencia (p. ej. a En revisión) y lo registra
+  /// en la bitácora (HU-23).
+  Future<Incidence> updateStatus({
+    required String incidenceId,
+    required IncidenceStatus status,
+    required String changedBy,
+    String? note,
+  });
+
   /// Resuelve una incidencia con un texto de resolución (HU-23).
   Future<Incidence> resolve({
     required String incidenceId,

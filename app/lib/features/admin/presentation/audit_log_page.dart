@@ -33,6 +33,20 @@ class AuditLogPage extends ConsumerWidget {
                   ),
                   onChanged: controller.setActor,
                 ),
+                if (filters.from != null && filters.to != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InputChip(
+                        avatar: const Icon(Icons.date_range, size: 18),
+                        label: Text(
+                          '${_d(filters.from!)} - ${_d(filters.to!)}',
+                        ),
+                        onDeleted: () => controller.setRange(null, null),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -58,6 +72,39 @@ class AuditLogPage extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    // HU-26: filtro por rango de fechas.
+                    IconButton.filledTonal(
+                      tooltip: 'Rango de fechas',
+                      icon: const Icon(Icons.date_range),
+                      onPressed: () async {
+                        final now = DateTime.now();
+                        final range = await showDateRangePicker(
+                          context: context,
+                          firstDate: DateTime(now.year - 2),
+                          lastDate: now,
+                          initialDateRange:
+                              filters.from != null && filters.to != null
+                              ? DateTimeRange(
+                                  start: filters.from!,
+                                  end: filters.to!,
+                                )
+                              : null,
+                        );
+                        if (range == null) return;
+                        controller.setRange(
+                          range.start,
+                          DateTime(
+                            range.end.year,
+                            range.end.month,
+                            range.end.day,
+                            23,
+                            59,
+                            59,
+                          ),
+                        );
+                      },
                     ),
                     if (!filters.isEmpty)
                       IconButton(
@@ -131,3 +178,6 @@ class _AuditTile extends StatelessWidget {
       '${d.hour.toString().padLeft(2, '0')}:'
       '${d.minute.toString().padLeft(2, '0')}';
 }
+
+String _d(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';

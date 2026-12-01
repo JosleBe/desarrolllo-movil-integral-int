@@ -34,7 +34,10 @@ class MockIncidenceRepository implements IncidenceRepository {
     );
     _incidences[incidence.id] = incidence;
     // La renta asociada pasa a INCIDENCIA (HU-22).
-    await _rentals.markIncidence(rentalId: draft.rentalId);
+    await _rentals.markIncidence(
+      rentalId: draft.rentalId,
+      reason: '${draft.type.label} · ${draft.description.trim()}',
+    );
     return incidence;
   }
 
@@ -43,6 +46,32 @@ class MockIncidenceRepository implements IncidenceRepository {
     await Future<void>.delayed(_delay);
     return _incidences.values.toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<Incidence> updateStatus({
+    required String incidenceId,
+    required IncidenceStatus status,
+    required String changedBy,
+    String? note,
+  }) async {
+    await Future<void>.delayed(_delay);
+    final current = _incidences[incidenceId]!;
+    final updated = current.copyWith(status: status);
+    _incidences[incidenceId] = updated;
+    await _audit.record(
+      AuditEntry(
+        id: 'audit-${DateTime.now().microsecondsSinceEpoch}',
+        actor: changedBy,
+        action: AuditAction.incidenceUpdated,
+        target: 'Incidencia ${current.id} (${current.rentalTitle})',
+        timestamp: DateTime.now(),
+        previousState: current.status.label,
+        newState: status.label,
+        reason: note,
+      ),
+    );
+    return updated;
   }
 
   @override
@@ -67,8 +96,9 @@ class MockIncidenceRepository implements IncidenceRepository {
         action: AuditAction.incidenceResolved,
         target: 'Incidencia ${current.id} (${current.rentalTitle})',
         timestamp: DateTime.now(),
-        previousState: IncidenceStatus.open.label,
+        previousState: current.status.label,
         newState: IncidenceStatus.resolved.label,
+        reason: resolution.trim(),
       ),
     );
     return resolved;

@@ -43,9 +43,13 @@ class MockAuditRepository implements AuditRepository {
   Future<List<AuditEntry>> query(AuditFilters filters) async {
     await Future<void>.delayed(_delay);
     return _entries.where((e) {
-        if (filters.actor != null &&
-            !e.actor.toLowerCase().contains(filters.actor!.toLowerCase())) {
-          return false;
+        // El filtro de usuario busca en quien actuó y en el afectado.
+        if (filters.actor != null) {
+          final q = filters.actor!.toLowerCase();
+          if (!e.actor.toLowerCase().contains(q) &&
+              !e.target.toLowerCase().contains(q)) {
+            return false;
+          }
         }
         if (filters.action != null && e.action != filters.action) return false;
         if (filters.from != null && e.timestamp.isBefore(filters.from!)) {

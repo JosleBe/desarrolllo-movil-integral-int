@@ -114,14 +114,15 @@ class _PermissionControl extends ConsumerWidget {
     );
   }
 
-  Future<void> _suspend(BuildContext context, WidgetRef ref) async {
+  /// Pide el motivo; es obligatorio al suspender (RN-03) y al reactivar
+  /// (HU-25, queda en bitácora con fecha y administrador).
+  Future<String?> _askReason(BuildContext context, String title, String cta) {
     final controller = TextEditingController();
     final formKey = GlobalKey<FormState>();
-
-    final reason = await showDialog<String>(
+    return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Suspender ${permission.label}'),
+        title: Text(title),
         content: Form(
           key: formKey,
           child: TextFormField(
@@ -131,7 +132,6 @@ class _PermissionControl extends ConsumerWidget {
             decoration: const InputDecoration(
               labelText: 'Motivo (obligatorio)',
             ),
-            // RN-03: sin motivo no se puede suspender.
             validator: (v) => (v == null || v.trim().isEmpty)
                 ? 'El motivo es obligatorio'
                 : null,
@@ -148,12 +148,19 @@ class _PermissionControl extends ConsumerWidget {
                 Navigator.of(context).pop(controller.text);
               }
             },
-            child: const Text('Suspender'),
+            child: Text(cta),
           ),
         ],
       ),
     );
+  }
 
+  Future<void> _suspend(BuildContext context, WidgetRef ref) async {
+    final reason = await _askReason(
+      context,
+      'Suspender ${permission.label}',
+      'Suspender',
+    );
     if (reason == null || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
@@ -178,12 +185,31 @@ class _PermissionControl extends ConsumerWidget {
   }
 
   Future<void> _reactivate(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await ref
-        .read(adminActionsProvider)
-        .reactivatePermission(user: user, permission: permission);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${permission.label} reactivado')),
+    final reason = await _askReason(
+      context,
+      'Reactivar ${permission.label}',
+      'Reactivar',
     );
+    if (reason == null || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(adminActionsProvider)
+          .reactivatePermission(
+            user: user,
+            permission: permission,
+            reason: reason,
+          );
+      messenger.showSnackBar(
+        SnackBar(content: Text('${permission.label} reactivado')),
+      );
+    } on Exception catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('AdminException: ', '')),
+        ),
+      );
+    }
   }
 }
