@@ -34,6 +34,8 @@ class SecurityConfig {
                                 "/auth/password-reset/request", "/auth/password-reset/confirm")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/error", "/ws-chat/**").permitAll()
+                        // HU-14: Stripe llama sin JWT; el controlador verifica la firma.
+                        .requestMatchers(HttpMethod.POST, "/payments/stripe/webhook").permitAll()
                         // HU-09: las imágenes publicadas se ven sin sesión.
                         .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                         .anyRequest().authenticated())

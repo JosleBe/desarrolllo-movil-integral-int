@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../config/env.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -89,10 +90,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.sellerEarnings,
         builder: (context, state) => const SellerEarningsPage(),
       ),
-      GoRoute(
-        path: AppRoutes.modosDemo,
-        builder: (context, state) => const PanelModosPage(),
-      ),
+      if (!Env.isProd)
+        GoRoute(
+          path: AppRoutes.modosDemo,
+          builder: (context, state) => const PanelModosPage(),
+        ),
       GoRoute(
         path: '${AppRoutes.listing}/:id',
         builder: (context, state) =>

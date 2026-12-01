@@ -28,7 +28,7 @@ import mx.edu.utez.sruu.TestcontainersConfiguration;
  * datos PostgreSQL en Testcontainers y reloj controlable. Crea las cuatro
  * cuentas del flujo: Vendedor, Rentador, Recepción y Administrador.
  */
-@SpringBootTest
+@SpringBootTest(properties = "sruu.payments.allow-simulated-failure=true")
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestBeans.class})
 public abstract class ApiFlowTestBase {

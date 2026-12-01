@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config/env.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/presentation/providers/auth_controller.dart';
@@ -13,10 +14,11 @@ import 'widgets/rental_widgets.dart';
 
 /// Pago de una renta (HU-14, HU-40).
 ///
-/// Simula la pasarela: un interruptor permite forzar un pago fallido para
-/// probar el reintento (la renta sigue sin confirmar). Si el Rentador tiene
-/// saldo a favor puede aplicarlo como descuento (HU-40). Con éxito, la
-/// renta pasa a PAGADA y CONFIRMADA y se abre el boleto con QR.
+/// Con la API, el cobro con tarjeta lo hace Stripe (hoja de pago) y el
+/// backend lo confirma por webhook. Solo en desarrollo hay un interruptor para
+/// forzar un pago fallido y probar el reintento. Si el Rentador tiene saldo a
+/// favor puede aplicarlo como descuento (HU-40). Con éxito, la renta pasa a
+/// PAGADA y CONFIRMADA y se abre el boleto con QR.
 class PaymentPage extends ConsumerStatefulWidget {
   const PaymentPage({required this.rental, super.key});
 
@@ -44,7 +46,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
           .read(rentalActionsProvider)
           .pay(
             widget.rental.id,
-            forceSuccess: _simulateSuccess,
+            forceSuccess: !Env.isDev || _simulateSuccess,
             useCredit: credit,
           );
       if (!mounted) return;
@@ -56,6 +58,12 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
           builder: (_) => TicketPage(rentalId: confirmed.id),
         ),
       );
+    } on PaymentCancelled catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } on PaymentProcessing catch (e) {
+      ref.invalidate(rentalDetailProvider(widget.rental.id));
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      navigator.pop();
     } on RentalException catch (e) {
       setState(() => _lastError = e.message);
     } on InsufficientCredit catch (e) {
@@ -157,21 +165,23 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
                             : (v) => setState(() => _useCredit = v),
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  Card(
-                    child: SwitchListTile(
-                      secondary: const Icon(Icons.science_outlined),
-                      title: const Text('Simular pago exitoso'),
-                      subtitle: const Text(
-                        'Desactívalo para probar un pago fallido y el '
-                        'reintento.',
+                  if (Env.isDev) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      child: SwitchListTile(
+                        secondary: const Icon(Icons.science_outlined),
+                        title: const Text('Simular pago exitoso'),
+                        subtitle: const Text(
+                          'Desactívalo para probar un pago fallido y el '
+                          'reintento.',
+                        ),
+                        value: _simulateSuccess,
+                        onChanged: _paying
+                            ? null
+                            : (v) => setState(() => _simulateSuccess = v),
                       ),
-                      value: _simulateSuccess,
-                      onChanged: _paying
-                          ? null
-                          : (v) => setState(() => _simulateSuccess = v),
                     ),
-                  ),
+                  ],
                   if (_lastError != null) ...[
                     const SizedBox(height: 12),
                     Semantics(

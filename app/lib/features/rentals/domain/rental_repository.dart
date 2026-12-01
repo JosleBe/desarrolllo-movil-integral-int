@@ -22,10 +22,24 @@ class InvalidDateRange extends RentalException {
   const InvalidDateRange() : super('El rango de fechas no es válido');
 }
 
-/// El pago simulado falló; se puede reintentar (HU-14).
+/// El pago falló; se puede reintentar (HU-14).
 class PaymentFailed extends RentalException {
   const PaymentFailed()
     : super('El pago no se pudo procesar. Intenta de nuevo.');
+}
+
+/// El Rentador cerró la hoja de pago sin pagar (HU-14).
+class PaymentCancelled extends RentalException {
+  const PaymentCancelled() : super('Pago cancelado. No se hizo ningún cargo.');
+}
+
+/// La tarjeta se aceptó pero la confirmación aún no llega del procesador.
+class PaymentProcessing extends RentalException {
+  const PaymentProcessing()
+    : super(
+        'Tu pago se está procesando. Te avisaremos cuando se confirme '
+        'y tu boleto esté listo.',
+      );
 }
 
 /// La operación no es válida para el estado actual de la renta.

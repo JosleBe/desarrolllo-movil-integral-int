@@ -125,6 +125,9 @@ public class Rental {
     @Column(name = "payment_reference", length = 40)
     private String paymentReference;
 
+    @Column(name = "payment_intent_id", length = 64)
+    private String paymentIntentId;
+
     @Column(name = "paid_at")
     private Instant paidAt;
 
@@ -335,6 +338,12 @@ public class Rental {
     public String getOwnerName() { return ownerName; }
     public String getRejectionReason() { return rejectionReason; }
     public String getPaymentReference() { return paymentReference; }
+    public String getPaymentIntentId() { return paymentIntentId; }
+
+    /** HU-14: PaymentIntent de Stripe vigente para cobrar esta renta. */
+    public void attachPaymentIntent(String id) {
+        this.paymentIntentId = id;
+    }
     public Instant getPaidAt() { return paidAt; }
     public String getQrSignature() { return qrSignature; }
     public Instant getQrExpiresAt() { return qrExpiresAt; }

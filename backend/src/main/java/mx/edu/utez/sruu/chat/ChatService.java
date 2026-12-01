@@ -63,30 +63,61 @@ public class ChatService {
     public ChatConversationResponse open(UUID userId, UUID listingId) {
         final Listing listing = listings.findById(listingId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "No existe esa publicación."));
-        if (listing.getOwnerId() == null || listing.getOwnerId().equals(userId)) {
+        if (listing.getOwnerId() == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "CHAT_NOT_AVAILABLE",
+                    "La publicación no tiene vendedor asociado.");
+        }
+        final boolean seller = listing.getOwnerId().equals(userId);
+        final UUID renterId;
+        if (seller) {
+            renterId = rentals
+                    .findFirstByListingIdAndStatusInOrderByCreatedAtDesc(listingId, ACTIVE_STATUSES)
+                    .map(ChatRental::getRenterId)
+                    .orElseThrow(ChatService::notAvailable);
+        } else {
+            if (!rentals.existsByListingIdAndRenterIdAndStatusIn(listingId, userId, ACTIVE_STATUSES)) {
+                throw notAvailable();
+            }
+            renterId = userId;
+        }
+        return openConversation(listing, renterId);
+    }
+
+    /** Abre (o recupera) el chat de una renta concreta, para Vendedor o Rentador. */
+    @Transactional
+    public ChatConversationResponse openForRental(UUID userId, UUID rentalId) {
+        final ChatRental rental = rentals.findById(rentalId).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "RENTAL_NOT_FOUND", "No existe esa renta."));
+        if (!userId.equals(rental.getRenterId()) && !userId.equals(rental.getOwnerId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_FORBIDDEN",
+                    "Solo el Vendedor o el Rentador pueden abrir este chat.");
+        }
+        if (rental.getRenterId() == null || rental.getRenterId().equals(rental.getOwnerId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "CHAT_WITH_SELF",
                     "No puedes chatear contigo mismo.");
         }
-        final boolean seller = listing.getOwnerId().equals(userId);
-        final boolean eligible = seller
-                ? rentals.existsByListingIdAndStatusIn(listingId, ACTIVE_STATUSES)
-                : rentals.existsByListingIdAndRenterIdAndStatusIn(listingId, userId, ACTIVE_STATUSES);
-        if (!eligible) {
-            throw new ApiException(HttpStatus.CONFLICT, "CHAT_NOT_AVAILABLE",
-                    "El chat solo existe mientras haya una solicitud o renta activa.");
+        if (!ACTIVE_STATUSES.contains(rental.getStatus())) {
+            throw notAvailable();
         }
-        final UUID renterId = seller
-                ? rentals.findRenterId(listingId).orElseThrow(() ->
-                        new ApiException(HttpStatus.CONFLICT, "CHAT_NOT_AVAILABLE",
-                                "No hay rentador asociado a esta renta."))
-                : userId;
-        ChatConversation conversation = conversations.findByListingIdAndRenterId(listingId, renterId)
+        final Listing listing = listings.findById(rental.getListingId()).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "No existe esa publicación."));
+        return openConversation(listing, rental.getRenterId());
+    }
+
+    private ChatConversationResponse openConversation(Listing listing, UUID renterId) {
+        final ChatConversation conversation = conversations
+                .findByListingIdAndRenterId(listing.getId(), renterId)
                 .orElseGet(() -> conversations.save(ChatConversation.open(
-                        listing, userId, userService.displayName(userId), clock.instant())));
+                        listing, renterId, userService.displayName(renterId), clock.instant())));
         if (conversation.getStatus() == ChatConversation.Status.CLOSED) {
             throw new ApiException(HttpStatus.CONFLICT, "CHAT_CLOSED", "Esta conversación ya fue cerrada.");
         }
         return ChatConversationResponse.of(conversation);
+    }
+
+    private static ApiException notAvailable() {
+        return new ApiException(HttpStatus.CONFLICT, "CHAT_NOT_AVAILABLE",
+                "El chat solo existe mientras haya una solicitud o renta activa.");
     }
 
     @Transactional(readOnly = true)
