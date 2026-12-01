@@ -44,6 +44,14 @@ class MockRentalRepository implements RentalRepository {
     RentalStatus.onRent,
   };
 
+  /// Estados en los que el Vendedor aún puede cancelar: pagada y antes de
+  /// entregar el artículo al Rentador (HU-40).
+  static const _cancellableBySeller = {
+    RentalStatus.paid,
+    RentalStatus.confirmed,
+    RentalStatus.inReception,
+  };
+
   final Map<String, Rental> _rentals = {};
   final Map<String, CreditBalance> _balances = {};
   int _idCounter = 0;
@@ -349,9 +357,9 @@ class MockRentalRepository implements RentalRepository {
     if (rental == null) {
       throw const InvalidRentalTransition('La renta no existe');
     }
-    if (rental.status == RentalStatus.cancelled ||
-        rental.status == RentalStatus.rejected ||
-        rental.status == RentalStatus.finished) {
+    // Solo antes de la entrega: una vez que el Rentador tiene el artículo
+    // ya no aplica la cancelación con saldo a favor (HU-40).
+    if (!_cancellableBySeller.contains(rental.status)) {
       throw const InvalidRentalTransition('Esta renta ya no puede cancelarse');
     }
     if (rental.payment == null) {
@@ -453,6 +461,8 @@ class MockRentalRepository implements RentalRepository {
 
     final sellerPaidRentals = _rentals.values.where((r) {
       if (r.ownerId != ownerId || r.payment == null) return false;
+      // Una renta cancelada se reembolsó como saldo: no es ingreso (HU-40).
+      if (r.status == RentalStatus.cancelled) return false;
       if (listingId != null &&
           listingId.isNotEmpty &&
           r.listingId != listingId) {

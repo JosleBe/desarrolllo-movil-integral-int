@@ -47,6 +47,11 @@ int rentalUnits(RentalPeriod period, DateTime start, DateTime end) {
   return units < 1 ? 1 : units;
 }
 
+/// El servidor no respondió o rechazó la operación con un motivo propio.
+class RentalServiceError extends RentalException {
+  const RentalServiceError(super.message);
+}
+
 /// La acción no está permitida para la cuenta (HU-05).
 class RentalNotAllowed extends RentalException {
   const RentalNotAllowed(super.message);

@@ -69,8 +69,20 @@ class RentalActions {
     return rental;
   }
 
+  /// Solo el Vendedor dueño del artículo responde sus solicitudes (HU-38).
+  Future<void> _requireOwner(String rentalId) async {
+    final user = _ref.read(authControllerProvider).user;
+    final rental = await _repo.findById(rentalId);
+    if (user == null || (rental != null && rental.ownerId != user.id)) {
+      throw const RentalNotAllowed(
+        'Solo el Vendedor del artículo puede responder esta solicitud',
+      );
+    }
+  }
+
   /// Aprueba una solicitud de renta (HU-38).
   Future<Rental> approve(String rentalId) async {
+    await _requireOwner(rentalId);
     final rental = await _repo.approve(rentalId: rentalId);
     _refresh(rentalId);
     return rental;
@@ -78,6 +90,7 @@ class RentalActions {
 
   /// Rechaza una solicitud de renta con motivo opcional (HU-38).
   Future<Rental> reject(String rentalId, {String? reason}) async {
+    await _requireOwner(rentalId);
     final rental = await _repo.reject(rentalId: rentalId, reason: reason);
     _refresh(rentalId);
     return rental;
@@ -123,6 +136,7 @@ class RentalActions {
     double creditAmount, {
     String? reason,
   }) async {
+    await _requireOwner(rentalId);
     final rental = await _repo.cancelBySeller(
       rentalId: rentalId,
       creditAmount: creditAmount,

@@ -39,19 +39,28 @@ class CategoryInfo {
   /// Categoría del enum usada por los filtros, si corresponde a una conocida.
   Category? get catalogCategory {
     for (final category in Category.values) {
-      if (category.name == slug || category.label == name) return category;
+      if (category.name == slug ||
+          slugOf(category) == slug ||
+          category.label == name) {
+        return category;
+      }
     }
     return null;
   }
+
+  /// Identificador estable de una categoría del enum (`drawingKit` →
+  /// `drawing_kit`). No cambia al renombrar la categoría (HU-48).
+  static String slugOf(Category category) => category.name
+      .replaceAllMapped(
+        RegExp('([a-z])([A-Z])'),
+        (m) => '${m.group(1)}_${m.group(2)}',
+      )
+      .toLowerCase();
 }
 
 /// Datos para crear o editar una categoría (HU-48).
 class CategoryDraft {
-  const CategoryDraft({
-    required this.name,
-    this.slug,
-    this.description,
-  });
+  const CategoryDraft({required this.name, this.slug, this.description});
 
   final String name;
   final String? slug;
@@ -66,7 +75,8 @@ class CategoryException implements Exception {
 }
 
 class DuplicateCategory extends CategoryException {
-  const DuplicateCategory() : super('Ya existe una categoría con ese nombre o identificador');
+  const DuplicateCategory()
+    : super('Ya existe una categoría con ese nombre o identificador');
 }
 
 class CategoryHasNoFilter extends CategoryException {

@@ -39,3 +39,13 @@ class QrRejected extends QrValidationResult {
   const QrRejected(this.reason);
   final QrRejectionReason reason;
 }
+
+/// Validación de un QR escaneado en Recepción (HU-17, HU-18). En el mock se
+/// valida en el dispositivo; con la API, en el servidor.
+abstract interface class QrValidationService {
+  Future<QrValidationResult> validateForPickup(String rawPayload);
+
+  Future<QrValidationResult> validateForReturn(String rawPayload);
+
+  Future<QrValidationResult> validateAny(String rawPayload);
+}

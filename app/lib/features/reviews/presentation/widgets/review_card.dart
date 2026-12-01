@@ -6,6 +6,7 @@ import '../../domain/review.dart';
 import '../../domain/review_repository.dart';
 import '../providers/review_providers.dart';
 import 'review_stars.dart';
+import '../../../../core/widgets/text_input_dialog.dart';
 
 class ReviewCard extends ConsumerWidget {
   const ReviewCard({required this.review, super.key});
@@ -80,50 +81,23 @@ class ReviewCard extends ConsumerWidget {
   }
 
   Future<void> _showReplyDialog(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
+    final text = await showTextInputDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Responder reseña'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (review.comment.isNotEmpty) ...[
-              Text(
-                '"${review.comment}"',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-            ],
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLines: 3,
-              maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Tu respuesta',
-                alignLabelWithHint: true,
-              ),
+      title: 'Responder reseña',
+      message: review.comment.isEmpty
+          ? null
+          : Text(
+              '"${review.comment}"',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Publicar respuesta'),
-          ),
-        ],
-      ),
+      label: 'Tu respuesta',
+      autofocus: true,
+      maxLines: 3,
+      maxLength: 300,
+      confirmLabel: 'Publicar respuesta',
     );
-    final text = controller.text;
-    controller.dispose();
-    if (confirmed != true) return;
+    if (text == null) return;
 
     try {
       await ref

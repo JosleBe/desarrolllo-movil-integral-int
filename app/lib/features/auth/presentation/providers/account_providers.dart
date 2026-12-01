@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/connectivity_providers.dart';
-import '../../domain/account.dart';
-import '../../domain/auth_repository.dart';
 import '../../../rentals/domain/notification_service.dart';
+import '../../../rentals/presentation/providers/rentals_providers.dart';
+import '../../domain/account.dart';
+import '../../domain/auth_exception.dart';
+import '../../domain/auth_repository.dart';
 import 'auth_controller.dart';
 
 /// El controlador de cuenta reutiliza exactamente el mismo repositorio que
@@ -117,7 +119,16 @@ class AccountActions {
     _ref.invalidate(sessionsProvider);
   }
 
+  /// Baja de la cuenta (HU-31). No procede si el usuario participa en rentas
+  /// activas o con incidencia abierta.
   Future<void> deleteAccount(String password) async {
+    final user = _ref.read(authControllerProvider).user;
+    if (user != null &&
+        await _ref
+            .read(rentalRepositoryProvider)
+            .hasOpenRentalsForUser(user.id)) {
+      throw const AccountDeletionBlocked();
+    }
     await _repository.deleteAccount(password: password);
     await _ref.read(authControllerProvider.notifier).refreshSession();
   }

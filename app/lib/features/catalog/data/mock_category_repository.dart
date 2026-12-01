@@ -22,11 +22,8 @@ class MockCategoryRepository implements CategoryRepository {
   final ListingRepository _listings;
   final Map<String, CategoryInfo> _categories = {};
 
-  static String _slugFromEnum(Category category) {
-    return category.name
-        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m.group(1)}_${m.group(2)}')
-        .toLowerCase();
-  }
+  static String _slugFromEnum(Category category) =>
+      CategoryInfo.slugOf(category);
 
   static String _slugFromName(String name) {
     return name
@@ -37,16 +34,20 @@ class MockCategoryRepository implements CategoryRepository {
   }
 
   @override
-  Future<List<CategoryInfo>> listWithCounts({bool includeInactive = false}) async {
+  Future<List<CategoryInfo>> listWithCounts({
+    bool includeInactive = false,
+  }) async {
     final listings = await _listings.search(const CatalogFilters());
     return _categories.values
         .where((category) => includeInactive || category.active)
-        .map((category) => category.copyWith(
-              count: listings.where((listing) {
-                final source = listing.category;
-                return _slugFromEnum(source) == category.slug;
-              }).length,
-            ))
+        .map(
+          (category) => category.copyWith(
+            count: listings.where((listing) {
+              final source = listing.category;
+              return _slugFromEnum(source) == category.slug;
+            }).length,
+          ),
+        )
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
   }

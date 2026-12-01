@@ -14,7 +14,11 @@ enum AuditAction {
   reportResolved('Reporte resuelto'),
   reportDismissed('Reporte descartado'),
   incidenceUpdated('Incidencia actualizada'),
-  creditMovement('Movimiento de saldo');
+  creditMovement('Movimiento de saldo'),
+  listingChanged('Publicación modificada'),
+  rentalChanged('Cambio de estado de renta'),
+  incidenceReported('Incidencia reportada'),
+  reviewActivity('Reseña');
 
   const AuditAction(this.label);
   final String label;

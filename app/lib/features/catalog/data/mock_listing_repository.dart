@@ -147,6 +147,7 @@ class MockListingRepository implements ListingRepository {
     required ListingDraft draft,
   }) async {
     await Future<void>.delayed(_delay);
+    draft.validate();
     final listing = Listing(
       id: _nextId(),
       ownerId: ownerId,
@@ -171,6 +172,7 @@ class MockListingRepository implements ListingRepository {
   }) async {
     await Future<void>.delayed(_delay);
     final current = _requireOwned(listingId, ownerId);
+    draft.validate();
     final updated = current.copyWith(
       title: draft.title.trim(),
       description: draft.description.trim(),

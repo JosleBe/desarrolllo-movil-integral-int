@@ -79,4 +79,7 @@ abstract interface class AuditRepository {
 
   /// Consulta la bitácora aplicando filtros combinables (HU-26).
   Future<List<AuditEntry>> query(AuditFilters filters);
+
+  /// Id para una entrada nueva registrada desde la app.
+  String generateId();
 }

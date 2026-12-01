@@ -27,7 +27,8 @@ class MockChatRepository implements ChatRepository {
     required String userId,
     required Rental rental,
   }) async {
-    if (!chatAllowedFor(rental.status) || !rental.participantIds.contains(userId)) {
+    if (!chatAllowedFor(rental.status) ||
+        !rental.participantIds.contains(userId)) {
       throw const ChatUnavailable();
     }
     final id = 'chat-${rental.id}';
@@ -74,6 +75,8 @@ class MockChatRepository implements ChatRepository {
   }) async {
     final conversation = _conversation(conversationId);
     if (conversation.status == ChatStatus.closed) throw const ChatClosed();
+    // Solo las dos partes de la renta escriben en su chat (HU-42).
+    if (!conversation.participates(senderId)) throw const ChatUnavailable();
     final text = body.trim();
     if (text.isEmpty) throw const ChatException('Escribe un mensaje');
     final message = ChatMessage(
@@ -97,11 +100,9 @@ class MockChatRepository implements ChatRepository {
     required String reason,
   }) async {
     _conversation(conversationId);
-    final message = (_messages[conversationId] ?? const []).cast<ChatMessage?>()
-        .firstWhere(
-          (m) => m?.id == messageId,
-          orElse: () => null,
-        );
+    final message = (_messages[conversationId] ?? const [])
+        .cast<ChatMessage?>()
+        .firstWhere((m) => m?.id == messageId, orElse: () => null);
     if (message == null) throw const ChatException('No existe ese mensaje');
     if (reason.trim().isEmpty) {
       throw const ChatException('Indica el motivo del reporte');
@@ -124,7 +125,9 @@ class MockChatRepository implements ChatRepository {
 
   ChatConversation _conversation(String id) {
     final conversation = _conversations[id];
-    if (conversation == null) throw const ChatException('No existe esa conversación');
+    if (conversation == null) {
+      throw const ChatException('No existe esa conversación');
+    }
     return conversation;
   }
 }
