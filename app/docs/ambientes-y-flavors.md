@@ -31,14 +31,23 @@ flutter build web --dart-define=AMBIENTE=prod --dart-define=USE_API=true
 
 También hay archivos de ejemplo para `--dart-define-from-file`:
 `env/dev.example.json`, `env/local.example.json`, `env/qa.example.json` y `env/prod.example.json`.
+`prod.example.json` no trae `API_BASE_URL` a propósito: así la URL sale del perfil `prod`
+de `ambiente.dart` y no se puede pisar con un valor de ejemplo.
 
 ## Modos de compilación
 
-| Modo | Uso | Banderas |
-|---|---|---|
-| Debug | Desarrollo con hot reload | `kDebugMode=true`, `kProfileMode=false`, `kReleaseMode=false` |
-| Profile | Medición de rendimiento | `kDebugMode=false`, `kProfileMode=true`, `kReleaseMode=false` |
-| Release | Producción | `kDebugMode=false`, `kProfileMode=false`, `kReleaseMode=true` |
+El ambiente dice **con qué servidor habla** la app y lo decide nuestro código
+(`ambiente.dart`). El modo dice **cómo se fabrica** y lo decide Flutter. Son
+independientes: cualquier ambiente se puede compilar en cualquier modo.
+
+| Modo | Uso | Compilación | Banderas |
+|---|---|---|---|
+| Debug | Programar: hot reload, errores en rojo, `assert` | JIT, lenta | `kDebugMode=true` |
+| Profile | Medir rendimiento con DevTools | AOT, rápida | `kProfileMode=true` |
+| Release | Entregar o publicar; firmada con el keystore | AOT, rápida | `kReleaseMode=true` |
+
+Release **no** implica `prod`: `--release` sin `--dart-define=AMBIENTE=prod` sigue en
+`dev`. Qué cambia en release y cómo firmar y publicar: [`RELEASE.md`](../RELEASE.md).
 
 `flutter run --flavor dev --profile` usa el ambiente `dev` por defecto porque
 `AMBIENTE` no se especifica.

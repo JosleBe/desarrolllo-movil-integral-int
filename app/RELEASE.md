@@ -3,10 +3,49 @@
 Todos los comandos se ejecutan desde la carpeta `app/`. El proyecto tiene flavors
 (`dev`, `qa`, `prod`), así que el release de producción usa `--flavor prod`.
 
+## Qué es un release
+
+*Release* es uno de los tres **modos de compilación** de Flutter (`debug`, `profile`,
+`release`). El modo dice **cómo se fabrica** la app; el **ambiente** (`AMBIENTE=dev|qa|prod`)
+dice **con qué servidor habla**. Son independientes: ver
+[`docs/ambientes-y-flavors.md`](docs/ambientes-y-flavors.md).
+
+Al compilar en release, Flutter:
+
+1. Compila el código Dart a código máquina por adelantado (AOT). En debug se interpreta
+   al vuelo (JIT): por eso debug tiene hot reload pero es lento, y release es rápido.
+2. Quita las herramientas de desarrollo: hot reload, pantalla roja de errores, `assert`
+   y conexión con DevTools.
+3. Elimina el código que no se usa, así que el archivo pesa menos.
+4. Firma con la llave de `android/key.properties` (punto 2). Debug usa una llave de prueba
+   que Google Play rechaza.
+
+Además, en SRUU:
+
+| Qué | Debug | Release | Dónde |
+|---|---|---|---|
+| Logs de `LoggerSeguro` | Sí (si el ambiente no es `prod`) | Nunca, aunque sea `dev` | `lib/core/config/logger_seguro.dart` |
+| Banner "debug" | Sí (si el ambiente no es `prod`) | No | `lib/app.dart` |
+| Firma | Llave debug | Keystore de subida | `android/app/build.gradle.kts` |
+| Permiso de red | Lo agrega `src/debug` | Solo el de `src/main` (punto 5) | `android/app/src/*/AndroidManifest.xml` |
+
+**Release no significa producción.** `--release` sin `--dart-define=AMBIENTE=prod` da una app
+optimizada que sigue en `dev`: habla con `10.0.2.2` y muestra el panel de modos. Nada lo
+impide, así que el flavor y `AMBIENTE` se pasan siempre juntos y con el mismo valor.
+`flutter build appbundle` y `flutter build apk` compilan en release por defecto.
+
+Combinaciones útiles:
+
+| Para qué | Comando |
+|---|---|
+| Probar cómo se siente la app final contra tu backend local | `flutter run --release --flavor dev --dart-define=AMBIENTE=dev --dart-define=USE_API=true` |
+| APK para revisores (servidor de pruebas) | `flutter build apk --release --flavor qa --dart-define=AMBIENTE=qa` |
+| Publicar (producción) | punto 3 |
+
 ## Los 5 puntos
 
 ### 1. Versionado
-`pubspec.yaml` tiene `version: X.Y.Z+N` (hoy `0.1.0+1`).
+`pubspec.yaml` tiene `version: X.Y.Z+N` (por ejemplo `0.1.2+5`).
 - `X.Y.Z` es el **versionName**: la versión que ve el usuario en la tienda.
 - `N` es el **versionCode**: un entero interno. Google Play rechaza un archivo cuyo
   versionCode no sea mayor que el último que subiste, así que súbelo en cada envío
@@ -51,8 +90,11 @@ Si ya tienes instalada una versión firmada con otra llave (por ejemplo debug), 
    ```
 3. Confirmar que git los ignora: `git check-ignore -v android/key.properties android/app/upload-keystore.jks`.
 4. Subir `version:` en `pubspec.yaml` (al menos el `+N`).
-5. Generar el AAB o el APK (tabla del punto 3).
-6. Instalar y probar el APK en un teléfono (punto 5).
+5. Generar el AAB o el APK (tabla del punto 3), con `--flavor prod` **y**
+   `--dart-define=AMBIENTE=prod`.
+6. Instalar y probar el APK en un teléfono (punto 5). Comprobar que es producción: el
+   nombre es "SRUU" (sin "Dev" ni "QA"), no hay banner "debug" y en Mi perfil no aparece
+   "Panel de modos y ambientes". Si aparece, se compiló sin `AMBIENTE=prod`.
 
 ## Archivos
 | Archivo | Qué hace |

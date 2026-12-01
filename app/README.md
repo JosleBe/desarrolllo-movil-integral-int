@@ -47,6 +47,8 @@ Contrato con el backend: [`docs/auth-api.md`](docs/auth-api.md).
 | APK prod | `flutter build apk --release --flavor prod --dart-define=AMBIENTE=prod` |
 | Build web (PWA) | `flutter build web --dart-define=AMBIENTE=prod --dart-define=USE_API=true` |
 
+Qué es el modo release, firma, versionado y publicación en Play: [`RELEASE.md`](RELEASE.md).
+
 ## Estructura
 Arquitectura feature-first (domain / data / presentation); detalle en `ARQUITECTURA.md`.
 ```

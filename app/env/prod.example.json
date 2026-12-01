@@ -1,5 +1,4 @@
 {
   "AMBIENTE": "prod",
-  "API_BASE_URL": "https://api.dominio.edu.mx",
   "USE_API": "true"
 }
