@@ -1,5 +1,5 @@
 # Entorno local de SRUU.
-#   docker compose up -d db mail        # solo servicios; corre el backend con ./mvnw spring-boot:run
+#   docker compose up -d db mail        # solo servicios; corre el backend con ./mvnw spring-boot:run (perfil dev)
 #   docker compose up -d --build        # todo, incluido el backend en :8085 (8080 lo usa Jenkins)
 # Correo de prueba: http://localhost:8025 (Mailpit)
 # Base de datos: Flyway migra como "sruu" (dueño del esquema) y la API se conecta
@@ -81,7 +81,8 @@ services:
       SRUU_MAIL_HOST: mail
       SRUU_MAIL_PORT: "1025"
       SRUU_JWT_SECRET: ${SRUU_JWT_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
-      SRUU_SEED_DEMO: "true"
+      # Perfil de la rama develop: cuentas demo y pago simulado (application-dev.yml).
+      SPRING_PROFILES_ACTIVE: dev
       SRUU_STORAGE_TYPE: s3
       SRUU_S3_ENDPOINT: http://storage:9000
       # La app descarga las imágenes desde el host, no desde la red de Docker.

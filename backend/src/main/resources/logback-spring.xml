@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Logs de SRUU.
-  - Desarrollo (sin perfil prod): consola legible con [requestId userId] en cada línea.
-  - Producción (SPRING_PROFILES_ACTIVE=prod): JSON (formato ECS) en consola para
+  - Desarrollo (perfil dev o sin perfil): consola legible con [requestId userId] en cada línea.
+  - Producción y QA (SPRING_PROFILES_ACTIVE=prod o qa): JSON (formato ECS) en consola para
     `docker compose logs`, y archivos rotados en ${LOG_DIR}:
       sruu.json.log      todo lo de la aplicación (30 días, máx. 2 GB)
       security.json.log  logger sruu.security: inicios de sesión, accesos
@@ -15,14 +15,14 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <springProperty scope="context" name="LOG_DIR" source="logging.file.path" defaultValue="logs"/>
 
-    <springProfile name="!prod">
+    <springProfile name="!(prod | qa)">
         <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
         </root>
     </springProfile>
 
-    <springProfile name="prod">
+    <springProfile name="prod | qa">
         <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
             <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
                 <format>ecs</format>

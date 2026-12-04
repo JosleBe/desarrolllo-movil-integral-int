@@ -1,5 +1,5 @@
 {
   "AMBIENTE": "qa",
-  "API_BASE_URL": "https://qa.dominio.edu.mx/api",
+  "API_BASE_URL": "http://44.206.131.55:8086/api",
   "USE_API": "true"
 }

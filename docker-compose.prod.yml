@@ -1,7 +1,9 @@
-# Producción de SRUU. Todo sale de ./.env (copia .env.prod.example, ignorado por git).
+# Producción de SRUU (rama main, perfil prod). Todo sale de ./.env (copia
+# .env.prod.example, ignorado por git).
 #   docker compose -f docker-compose.prod.yml up -d --build
 #   docker compose -f docker-compose.prod.yml logs -f backend
 # Si falta una variable obligatoria, compose se detiene y dice cuál.
+# QA (rama test) usa este mismo archivo más docker-compose.qa.yml; ver docs/ambientes.md.
 # Diferencias con docker-compose.yml (desarrollo): sin cuentas demo, sin Mailpit,
 # sin pago simulado, la base de datos no se publica y no hay valores por defecto
 # para secretos. La API se conecta con un usuario de privilegio mínimo
@@ -54,7 +56,7 @@ services:
       RUSTFS_SECRET_KEY: ${SRUU_S3_SECRET_KEY:?Define SRUU_S3_SECRET_KEY en .env}
       RUSTFS_CONSOLE_ENABLE: "false"
     ports:
-      - "9000:9000" # la app descarga las imágenes publicadas desde aquí
+      - "${SRUU_S3_PORT:-9000}:9000" # la app descarga las imágenes publicadas desde aquí
     volumes:
       - storage-data:/data
 
@@ -76,12 +78,13 @@ services:
       SRUU_DB_USER: ${SRUU_DB_APP_USER:-sruu_api}
       SRUU_DB_PASSWORD: ${SRUU_DB_APP_PASSWORD}
 
-      # Logs JSON (ECS) en consola y en /app/logs (rotados y comprimidos).
+      # Perfil del ambiente: fija cuentas demo, pagos y logs (application-prod.yml).
+      # docker-compose.qa.yml lo cambia a qa.
       SPRING_PROFILES_ACTIVE: prod
+      # Logs JSON (ECS) en consola y en /app/logs (rotados y comprimidos).
       SRUU_LOG_DIR: /app/logs
 
       SRUU_JWT_SECRET: ${SRUU_JWT_SECRET:?Define SRUU_JWT_SECRET en .env (openssl rand -base64 48)}
-      SRUU_SEED_DEMO: "false"
       SRUU_CORS_ORIGINS: ${SRUU_CORS_ORIGINS:-}
 
       # Correo real (verificación de cuenta y recuperación de contraseña).
@@ -99,14 +102,12 @@ services:
       SRUU_S3_SECRET_KEY: ${SRUU_S3_SECRET_KEY}
       SRUU_S3_PUBLIC_URL: ${SRUU_S3_PUBLIC_URL:?Define SRUU_S3_PUBLIC_URL en .env}
 
-      # Pagos (HU-14): solo Stripe; el rechazo simulado queda apagado.
-      SRUU_PAYMENTS_PROVIDER: stripe
-      SRUU_ALLOW_SIMULATED_FAILURE: "false"
+      # Pagos (HU-14): el proveedor lo fija el perfil (Stripe en prod y qa).
       SRUU_STRIPE_SECRET_KEY: ${SRUU_STRIPE_SECRET_KEY:?Define SRUU_STRIPE_SECRET_KEY en .env}
       SRUU_STRIPE_PUBLISHABLE_KEY: ${SRUU_STRIPE_PUBLISHABLE_KEY:?Define SRUU_STRIPE_PUBLISHABLE_KEY en .env}
       SRUU_STRIPE_WEBHOOK_SECRET: ${SRUU_STRIPE_WEBHOOK_SECRET:?Define SRUU_STRIPE_WEBHOOK_SECRET en .env}
     ports:
-      - "8085:8085" # 8080 lo usa Jenkins
+      - "${SRUU_API_PORT:-8085}:8085" # 8080 lo usa Jenkins; QA usa otro puerto
     logging: *rotated-logs
     volumes:
       - backend-logs:/app/logs

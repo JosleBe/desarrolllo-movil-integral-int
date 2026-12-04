@@ -1,3 +1,9 @@
+# Configuración común a todos los ambientes. Cada rama tiene su perfil, que se
+# activa con SPRING_PROFILES_ACTIVE y sobrescribe lo necesario:
+#   develop -> dev  (application-dev.yml)
+#   test    -> qa   (application-qa.yml)
+#   main    -> prod (application-prod.yml)
+# Sin perfil (pruebas automáticas) se usan estos valores. Ver docs/ambientes.md.
 spring:
   application:
     name: sruu-backend
@@ -91,7 +97,7 @@ management:
       enabled: false
 
 sruu:
-  # Solo desarrollo: crea las cuentas demo del equipo (demo, laura y pedro; ver DemoDataSeeder).
+  # Cuentas demo del equipo (ver DemoDataSeeder). Las encienden los perfiles dev y qa.
   seed-demo: ${SRUU_SEED_DEMO:false}
   payments:
     # simulated: sin cobro real (desarrollo y pruebas). stripe: cobro con tarjeta.
