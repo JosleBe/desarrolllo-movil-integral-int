@@ -1,0 +1,87 @@
+# Integración continua de SRUU.
+# Los nombres de los jobs son los "status checks" obligatorios de los rulesets
+# de develop, test y main: si se renombra un job, hay que actualizar el ruleset.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, test, main]
+  push:
+    branches: [develop, test, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  politica-de-ramas:
+    name: Política de ramas
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar origen y destino del PR
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          echo "PR: $HEAD -> $BASE"
+          fail() { echo "::error::$1 Ver CONTRIBUTING.md (flujo de ramas)."; exit 1; }
+          case "$BASE" in
+            main)
+              # Producción solo recibe lo que ya pasó por QA, o un hotfix.
+              [[ "$HEAD" == "test" || "$HEAD" == hotfix/* ]] \
+                || fail "A main solo entran PRs desde 'test' o 'hotfix/*' (recibido: '$HEAD')."
+              ;;
+            test)
+              # QA recibe la promoción de develop, hotfixes o el regreso de main.
+              [[ "$HEAD" == "develop" || "$HEAD" == hotfix/* || "$HEAD" == "main" ]] \
+                || fail "A test solo entran PRs desde 'develop', 'hotfix/*' o 'main' (recibido: '$HEAD')."
+              ;;
+            develop)
+              # Ramas de trabajo con prefijo, o el regreso de test/main tras un hotfix.
+              [[ "$HEAD" =~ ^(feature|feat|fix|bugfix|hotfix|chore|docs|refactor|perf|ci|build|style)/[a-z0-9._-]+$ \
+                 || "$HEAD" == "test" || "$HEAD" == "main" \
+                 || "$HEAD" == dependabot/* || "$HEAD" == copilot/* ]] \
+                || fail "Nombre de rama no válido para develop: '$HEAD'. Usa <tipo>/<descripcion-en-minusculas>."
+              ;;
+          esac
+          echo "Flujo permitido."
+
+  backend:
+    name: Backend (Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Compila, corre las pruebas (Testcontainers usa el Docker del runner) y empaqueta.
+      - run: ./mvnw -B -ntp verify
+
+  app:
+    name: App (Flutter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.44.1"
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
