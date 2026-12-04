@@ -1,0 +1,5 @@
+{
+  "AMBIENTE": "dev",
+  "API_BASE_URL": "http://localhost:8085/api",
+  "USE_API": "true"
+}

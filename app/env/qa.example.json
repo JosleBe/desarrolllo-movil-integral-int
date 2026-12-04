@@ -1,0 +1,5 @@
+{
+  "AMBIENTE": "qa",
+  "API_BASE_URL": "https://qa.dominio.edu.mx/api",
+  "USE_API": "true"
+}
