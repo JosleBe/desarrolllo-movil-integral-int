@@ -36,5 +36,5 @@ build/
 data/
 
 ### Secretos locales (llaves de Stripe, etc.) ###
-config/
-logs/
+/config/
+/logs/
