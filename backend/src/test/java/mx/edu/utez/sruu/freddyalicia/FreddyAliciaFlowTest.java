@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import mx.edu.utez.sruu.support.TestRoles;
 import mx.edu.utez.sruu.TestcontainersConfiguration;
 import mx.edu.utez.sruu.support.CapturingAccountMailer;
 import mx.edu.utez.sruu.support.CapturingMailer;
@@ -104,10 +105,10 @@ class FreddyAliciaFlowTest {
         final String seller = registerAndVerify("vendedorfreddy@utez.edu.mx");
         final String renter = registerAndVerify("rentadoralicia@utez.edu.mx");
         final String admin = registerAndVerify("adminfreddy@utez.edu.mx");
-        jdbc.update("update users set perm_seller = true where email = ?", seller);
+        TestRoles.grant(jdbc, seller, "VENDEDOR");
         // El administrador también opera Recepción para registrar devoluciones (HU-21).
-        jdbc.update("update users set perm_admin = true, perm_reception = true where email = ?",
-                admin);
+        TestRoles.grant(jdbc, admin, "ADMIN");
+        TestRoles.grant(jdbc, admin, "RECEPCION");
         return new String[] {login(seller), login(renter), login(admin)};
     }
 

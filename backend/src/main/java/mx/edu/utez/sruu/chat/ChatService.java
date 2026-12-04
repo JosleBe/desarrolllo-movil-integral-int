@@ -9,6 +9,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.audit.AuditAction;
 import mx.edu.utez.sruu.audit.AuditService;
 import mx.edu.utez.sruu.common.ApiException;
@@ -178,7 +179,7 @@ public class ChatService {
 
     @Transactional
     public ChatConversationResponse close(UUID adminId, UUID conversationId) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.CHAT_MODERATE);
         final ChatConversation conversation = conversations.findById(conversationId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "CHAT_NOT_FOUND", "No existe esa conversación."));
         conversation.close(clock.instant());

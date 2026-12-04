@@ -14,7 +14,7 @@ void main() {
     });
 
     test('los perfiles qa y prod están definidos', () {
-      expect(Ambiente.perfiles['qa']?.apiBase, 'https://qa.dominio.edu.mx/api');
+      expect(Ambiente.perfiles['qa']?.apiBase, 'http://44.206.131.55:8086/api');
       expect(Ambiente.perfiles['qa']?.color, Ambiente.qa.color);
       expect(Ambiente.perfiles['prod']?.apiBase, 'http://44.206.131.55:8085/api');
       expect(Ambiente.perfiles['prod']?.logsVerbosos, isFalse);

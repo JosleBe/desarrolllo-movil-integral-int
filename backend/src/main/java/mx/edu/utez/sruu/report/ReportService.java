@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.audit.AuditAction;
 import mx.edu.utez.sruu.audit.AuditService;
 import mx.edu.utez.sruu.common.ApiException;
@@ -72,7 +73,7 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public List<ReportResponse> list(UUID adminId) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.REPORT_MODERATE);
         return reports.findAllByOrderByCreatedAtDesc().stream().map(this::response).toList();
     }
 
@@ -82,7 +83,7 @@ public class ReportService {
 
     @Transactional
     public ReportResponse resolve(UUID adminId, UUID reportId, ReportStatus status) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.REPORT_MODERATE);
         if (status == null || status == ReportStatus.PENDING) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STATUS",
                     "El estado debe ser RESOLVED o DISMISSED.");

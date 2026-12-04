@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.common.ApiException;
 import mx.edu.utez.sruu.user.UserService;
 
@@ -33,7 +34,7 @@ public class MetricsService {
 
     @Transactional(readOnly = true)
     public MetricsResponse metrics(UUID adminId, String from, String to) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.METRICS_READ);
         final Instant start = parseDate(from, true);
         final Instant end = parseDate(to, false);
         if (start != null && end != null && !start.isBefore(end)) {

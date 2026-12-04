@@ -80,8 +80,7 @@ public abstract class ApiFlowTestBase {
                 .andExpect(status().isCreated());
         postJson("/auth/verify", "{\"email\":\"%s\",\"code\":\"%s\"}"
                 .formatted(email, mailer.lastTo(email).code())).andExpect(status().isOk());
-        jdbc.update("update users set perm_renter = ?, perm_seller = ?, perm_reception = ?, "
-                + "perm_admin = ? where email = ?", renter, seller, reception, admin, email);
+        TestRoles.set(jdbc, email, renter, seller, reception, admin);
         return login(email);
     }
 

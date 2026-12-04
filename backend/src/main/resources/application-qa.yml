@@ -1,0 +1,10 @@
+# Perfil qa: rama test. Servidor de pruebas para los revisores
+# (docker-compose.prod.yml + docker-compose.qa.yml, ver docs/ambientes.md).
+# Igual que producción (Stripe, logs JSON, secretos obligatorios) salvo que
+# trae las cuentas demo y las llaves de Stripe son de modo prueba (sk_test_).
+# AmbienteGuard impide arrancar con la clave JWT de desarrollo.
+sruu:
+  seed-demo: ${SRUU_SEED_DEMO:true}
+  payments:
+    provider: ${SRUU_PAYMENTS_PROVIDER:stripe}
+    allow-simulated-failure: ${SRUU_ALLOW_SIMULATED_FAILURE:false}

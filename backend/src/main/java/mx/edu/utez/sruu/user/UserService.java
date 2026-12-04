@@ -1,9 +1,12 @@
 package mx.edu.utez.sruu.user;
 
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +17,17 @@ import mx.edu.utez.sruu.common.ApiException;
 @Service
 public class UserService {
 
-    private final UserRepository users;
+    /** Accesos denegados: van al log de seguridad (ver logback-spring.xml). */
+    private static final Logger security = LoggerFactory.getLogger("sruu.security");
 
-    public UserService(UserRepository users) {
+    private final UserRepository users;
+    private final RoleRepository roles;
+    private final Clock clock;
+
+    public UserService(UserRepository users, RoleRepository roles, Clock clock) {
         this.users = users;
+        this.roles = roles;
+        this.clock = clock;
     }
 
     // ---------- HU-04 ----------
@@ -45,7 +55,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<User> listUsers(UUID adminId) {
-        requireAdmin(adminId);
+        requirePermission(adminId, PermissionCodes.USER_MANAGE);
         return users.findAll().stream()
                 .sorted(Comparator.comparing(User::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -54,11 +64,22 @@ public class UserService {
     /** Suspende o reactiva un permiso sin afectar al otro (RN-02). */
     @Transactional
     public User setPermission(UUID adminId, UUID targetId, ManagedPermission permission, boolean active) {
-        requireAdmin(adminId);
+        requirePermission(adminId, PermissionCodes.ROLE_ASSIGN);
         final User target = users.findById(targetId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "No existe esa cuenta."));
-        target.setPermission(permission, active);
+        if (active) {
+            target.grantRole(role(permission.role()), adminId, clock.instant());
+        } else {
+            target.revokeRole(permission.role());
+        }
+        security.info("Rol {} {} a la cuenta {} por {}", permission.role(),
+                active ? "otorgado" : "suspendido", targetId, adminId);
         return target;
+    }
+
+    public Role role(RoleCode code) {
+        return roles.findByCode(code).orElseThrow(() ->
+                new IllegalStateException("Falta el rol " + code + " en la tabla roles"));
     }
 
     // ---------- helpers ----------
@@ -73,33 +94,36 @@ public class UserService {
         return users.findById(userId).map(User::getFullName).orElse("Sistema");
     }
 
-    /** Los permisos se validan en el servidor, no solo en la interfaz (HU-05). */
-    public void requireAdmin(UUID userId) {
-        if (!load(userId).isAdmin()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "No tienes permiso para esta acción.");
+    /**
+     * Los permisos se validan en el servidor, no solo en la interfaz (HU-05).
+     * El permiso sale de los roles de la cuenta (tablas roles/role_permissions).
+     */
+    @Transactional(readOnly = true)
+    public User requirePermission(UUID userId, String permission) {
+        return requirePermission(userId, permission, "FORBIDDEN", "No tienes permiso para esta acción.");
+    }
+
+    private User requirePermission(UUID userId, String permission, String code, String message) {
+        final User user = load(userId);
+        if (!user.hasPermission(permission)) {
+            security.warn("Acceso denegado: la cuenta {} no tiene el permiso {}", userId, permission);
+            throw new ApiException(HttpStatus.FORBIDDEN, code, message);
         }
+        return user;
     }
 
     /** HU-05/13: rentar exige el permiso de Rentador activo. */
     @Transactional(readOnly = true)
     public User requireRenter(UUID userId) {
-        final User user = load(userId);
-        if (!user.isRenter()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "RENTER_PERMISSION_REQUIRED",
-                    "Necesitas el permiso de Rentador activo para rentar.");
-        }
-        return user;
+        return requirePermission(userId, PermissionCodes.RENTAL_REQUEST, "RENTER_PERMISSION_REQUIRED",
+                "Necesitas el permiso de Rentador activo para rentar.");
     }
 
     /** Épica 4: las operaciones de Recepción exigen ese rol. */
     @Transactional(readOnly = true)
     public User requireReception(UUID userId) {
-        final User user = load(userId);
-        if (!user.isReception()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "RECEPTION_PERMISSION_REQUIRED",
-                    "Esta acción es exclusiva del personal de Recepción.");
-        }
-        return user;
+        return requirePermission(userId, PermissionCodes.RECEPTION_OPERATE,
+                "RECEPTION_PERMISSION_REQUIRED", "Esta acción es exclusiva del personal de Recepción.");
     }
 
     @Transactional(readOnly = true)
@@ -108,12 +132,9 @@ public class UserService {
     }
 
     /** HU-05/06: publicar exige el permiso de Vendedor activo. */
+    @Transactional(readOnly = true)
     public User requireSeller(UUID userId) {
-        final User user = load(userId);
-        if (!user.isSeller()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Necesitas el permiso de Vendedor para publicar.");
-        }
-        return user;
+        return requirePermission(userId, PermissionCodes.LISTING_PUBLISH, "FORBIDDEN",
+                "Necesitas el permiso de Vendedor para publicar.");
     }
 }

@@ -1,0 +1,14 @@
+# Perfil dev: rama develop. Máquina de cada integrante o docker-compose.yml.
+# Se activa con SPRING_PROFILES_ACTIVE=dev (./mvnw spring-boot:run ya lo hace).
+# Todo es sobrescribible por variable de entorno para probar casos puntuales.
+sruu:
+  # Cuentas demo del equipo (DemoDataSeeder).
+  seed-demo: ${SRUU_SEED_DEMO:true}
+  payments:
+    # simulated por defecto; SRUU_PAYMENTS_PROVIDER=stripe con llaves sk_test_ para probar Stripe.
+    provider: ${SRUU_PAYMENTS_PROVIDER:simulated}
+    allow-simulated-failure: ${SRUU_ALLOW_SIMULATED_FAILURE:true}
+
+logging:
+  level:
+    mx.edu.utez.sruu: ${SRUU_LOG_LEVEL:DEBUG}

@@ -11,6 +11,8 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -19,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.logging.RequestContext;
 import mx.edu.utez.sruu.account.ActiveSession;
 import mx.edu.utez.sruu.account.ActiveSessionRepository;
 import mx.edu.utez.sruu.account.PasswordChanged;
@@ -34,6 +37,8 @@ public class AuthService {
     record Session(String accessToken, Instant expiresAt, User user) {}
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    /** Inicios y cierres de sesión: log de seguridad (correo enmascarado, nunca la clave). */
+    private static final Logger security = LoggerFactory.getLogger("sruu.security");
 
     private final UserRepository users;
     private final VerificationTokenRepository verificationTokens;
@@ -208,14 +213,19 @@ public class AuthService {
         final User user = users.findByEmailIgnoreCase(InstitutionalEmail.normalize(rawEmail)).orElse(null);
         final boolean matches = passwordEncoder.matches(password, user == null ? dummyHash : user.getPasswordHash());
         if (user == null || !matches) {
+            security.warn("Inicio de sesión fallido para {} ({})",
+                    RequestContext.maskEmail(InstitutionalEmail.normalize(rawEmail)),
+                    user == null ? "cuenta inexistente" : "contraseña incorrecta");
             // Mismo código y mensaje para correo inexistente y contraseña incorrecta.
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Correo o contraseña incorrectos.");
         }
         if (!user.isVerified()) {
+            security.info("Inicio de sesión rechazado: la cuenta {} no está verificada", user.getId());
             throw new ApiException(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
                     "Tu cuenta aún no está verificada.", Map.of("email", user.getEmail()));
         }
         final TokenService.IssuedToken token = tokenService.issue(user);
+        security.info("Inicio de sesión de la cuenta {} (sesión {})", user.getId(), token.jti());
         final String safeDevice = device == null || device.isBlank()
                 ? "Dispositivo"
                 : device.trim();
@@ -228,6 +238,7 @@ public class AuthService {
     @Transactional
     void logout(String jti, Instant expiresAt) {
         if (jti == null) return;
+        security.info("Cierre de sesión {}", jti);
         if (!revokedTokens.existsById(jti)) {
             revokedTokens.save(new RevokedToken(jti, expiresAt));
         }

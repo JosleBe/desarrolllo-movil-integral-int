@@ -6,8 +6,12 @@ El mismo valor se usa desde Dart y desde el flavor de Android; siempre deben coi
 | Ambiente | Flavor Android | `apiBase` | `logsVerbosos` | `mostrarBanner` | Color | `applicationIdSuffix` |
 |---|---|---|---|---|---|---|
 | `dev` | `dev` | `http://10.0.2.2:8085/api` | `true` | `true` | Teal | `.dev` |
-| `qa` | `qa` | `https://qa.dominio.edu.mx/api` | `true` | `true` | Orange | `.qa` |
+| `qa` | `qa` | `http://44.206.131.55:8086/api` | `true` | `true` | Orange | `.qa` |
 | `prod` | `prod` | `http://44.206.131.55:8085/api` | `false` | `false` | Indigo | Sin sufijo |
+
+Cada ambiente corresponde a una rama permanente del repositorio: `develop` → `dev`,
+`test` → `qa` y `main` → `prod`. El APK de un ambiente se genera desde su rama
+(ver [`docs/ambientes.md`](../../docs/ambientes.md) en la raíz).
 
 `API_BASE_URL` puede sobrescribir la URL del perfil mediante `--dart-define`.
 `USE_API=true` fuerza el backend real; `qa` y `prod` siempre lo usan.
