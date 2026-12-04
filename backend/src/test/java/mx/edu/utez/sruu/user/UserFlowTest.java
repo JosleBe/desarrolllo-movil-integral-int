@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import mx.edu.utez.sruu.support.TestRoles;
 import mx.edu.utez.sruu.TestcontainersConfiguration;
 import mx.edu.utez.sruu.support.CapturingMailer;
 import mx.edu.utez.sruu.support.MutableClock;
@@ -61,8 +62,7 @@ class UserFlowTest {
                 .formatted(email, email)).andExpect(status().isCreated());
         postJson("/auth/verify", "{\"email\":\"%s\",\"code\":\"%s\"}"
                 .formatted(email, mailer.lastTo(email).code())).andExpect(status().isOk());
-        jdbc.update("update users set perm_renter = ?, perm_seller = ?, perm_admin = ? where email = ?",
-                renter, seller, admin, email);
+        TestRoles.set(jdbc, email, renter, seller, false, admin);
         final String body = postJson("/auth/login",
                 "{\"email\":\"%s\",\"password\":\"password1\"}".formatted(email))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

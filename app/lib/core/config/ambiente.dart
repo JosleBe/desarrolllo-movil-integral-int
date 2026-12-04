@@ -7,7 +7,7 @@ abstract final class Ambiente {
   );
 
   static const String _urlDev = 'http://10.0.2.2:8085/api';
-  static const String _urlQa = 'https://qa.dominio.edu.mx/api';
+  static const String _urlQa = 'http://44.206.131.55:8086/api';
   static const String _urlProd = 'http://44.206.131.55:8085/api';
 
   static const PerfilAmbiente dev = PerfilAmbiente(

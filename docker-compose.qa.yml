@@ -1,0 +1,16 @@
+# QA de SRUU (rama test, perfil qa). Se monta sobre el compose de producción para
+# que pruebas sea lo más parecido posible a producción:
+#   git clone -b test <repo> sruu-qa && cd sruu-qa
+#   cp .env.qa.example .env && chmod 600 .env    # y llena cada valor
+#   docker compose -f docker-compose.prod.yml -f docker-compose.qa.yml up -d --build
+# Diferencias con producción (ver application-qa.yml): cuentas demo para los
+# revisores, Stripe en modo prueba (sk_test_) y puertos propios (SRUU_API_PORT,
+# SRUU_S3_PORT) para convivir con producción en el mismo servidor.
+
+# Proyecto propio: contenedores y volúmenes separados de los de producción.
+name: sruu-qa
+
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: qa

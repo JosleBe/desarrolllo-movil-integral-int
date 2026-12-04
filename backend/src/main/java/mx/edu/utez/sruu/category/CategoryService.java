@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.audit.AuditAction;
 import mx.edu.utez.sruu.audit.AuditService;
 import mx.edu.utez.sruu.common.ApiException;
@@ -59,7 +60,7 @@ public class CategoryService {
 
     @Transactional
     public Category create(UUID adminId, String name, String slug, String description) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.CATEGORY_MANAGE);
         final String trimmedName = requireText(name, "name");
         final String trimmedSlug = normalizeSlug(slug, trimmedName);
         if (categories.findByNameIgnoreCase(trimmedName).isPresent()
@@ -76,7 +77,7 @@ public class CategoryService {
 
     @Transactional
     public Category update(UUID adminId, UUID id, String name, String slug, String description) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.CATEGORY_MANAGE);
         final Category category = find(id);
         final String trimmedName = requireText(name, "name");
         final String trimmedSlug = normalizeSlug(slug, trimmedName);
@@ -100,7 +101,7 @@ public class CategoryService {
     /** Desactiva o reactiva sin borrar publicaciones ni la categoría (HU-48). */
     @Transactional
     public Category setActive(UUID adminId, UUID id, boolean active, String reason) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.CATEGORY_MANAGE);
         if (!active && (reason == null || reason.isBlank())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "REASON_REQUIRED", "Indica el motivo.");
         }

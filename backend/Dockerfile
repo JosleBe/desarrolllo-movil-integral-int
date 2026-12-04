@@ -8,7 +8,7 @@ RUN ./mvnw -B -q -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --uid 1001 sruu
+RUN useradd --system --uid 1001 sruu && mkdir -p /app/logs && chown sruu /app/logs
 COPY --from=build /src/target/sruu-backend-*.jar app.jar
 USER sruu
 EXPOSE 8085

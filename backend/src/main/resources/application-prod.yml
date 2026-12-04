@@ -1,0 +1,9 @@
+# Perfil prod: rama main. Servidor de producción (docker-compose.prod.yml).
+# Sin cuentas demo, cobro real con Stripe y sin rechazos simulados. Estos valores
+# no se negocian: si una variable de entorno los cambia, AmbienteGuard detiene el
+# arranque. Los secretos no tienen valor por defecto (los exige el compose).
+sruu:
+  seed-demo: false
+  payments:
+    provider: stripe
+    allow-simulated-failure: false

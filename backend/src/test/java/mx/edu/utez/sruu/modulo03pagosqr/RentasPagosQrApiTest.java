@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import mx.edu.utez.sruu.support.TestRoles;
 import mx.edu.utez.sruu.support.ApiFlowTestBase;
 
 /** Épica 3 · HU-12 a HU-17 y Épica 8 · HU-36 a HU-38 contra la API real. */
@@ -58,7 +59,7 @@ class RentasPagosQrApiTest extends ApiFlowTestBase {
                     .formatted(listing))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("PERIOD_NOT_OFFERED"));
-            jdbc.update("update users set perm_renter = true where email = 'vendedora@utez.edu.mx'");
+            TestRoles.grant(jdbc, "vendedora@utez.edu.mx", "RENTADOR");
             requestRental(seller, listing, 1, 1)
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("OWN_LISTING"));

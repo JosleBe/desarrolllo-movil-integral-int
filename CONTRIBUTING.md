@@ -49,6 +49,7 @@ gh pr create --base develop
 
 Mantén la rama al día con `git pull --rebase origin develop` mientras no la
 compartas con nadie; si ya la comparte alguien, usa `git merge origin/develop`.
+Nunca hagas commits directos en `develop`, `test` ni `main` (el remoto los rechaza).
 
 ## Commits
 
@@ -58,13 +59,36 @@ Un commit = un cambio coherente que compila.
 
 ## Cómo se fusiona cada PR
 
-| Destino   | Método                 | Por qué |
-|-----------|------------------------|---------|
-| `develop` | **Squash** (o merge si los commits valen la pena por separado) | Un commit limpio por funcionalidad. |
-| `test`    | **Merge commit**, nunca squash ni rebase | Si se aplasta, `test` y `develop` divergen y la siguiente promoción trae conflictos falsos. |
-| `main`    | **Merge commit**, nunca squash ni rebase | Igual: `main` debe contener exactamente los commits que pasaron por `test`. |
+**Siempre con merge commit** (`--no-ff`), en las tres ramas. Squash y rebase están
+desactivados en el repositorio y los rulesets lo imponen.
 
-Los rulesets de GitHub imponen estos métodos. La rama de trabajo se borra sola al fusionar.
+- Así cada rama de trabajo queda como una "burbuja" que sale de `develop` y regresa,
+  y cada promoción deja un merge commit propio en `test` y en `main`.
+- Si se aplastara una promoción, `test` y `develop` (o `main` y `test`) divergirían
+  y la siguiente traería conflictos falsos.
+- Cuida los commits de tu rama (mensajes claros, sin "wip" ni "arreglos"): todos
+  quedan en la historia. Ordénalos con `git rebase -i origin/develop` **antes** de abrir el PR.
+
+La rama de trabajo se borra sola al fusionar.
+
+### Cómo se ve en el network de GitHub
+
+```
+main     ●───────────────●───────────────●      ← un merge por release (+ tag vX.Y.Z)
+        ╱               ╱               ╱
+test   ●──────────●────●──────────●────●        ← un merge por promoción a QA
+      ╱          ╱               ╱
+develop ●──●───●───●──●───●────●───●──●         ← un merge por PR de trabajo
+         ╲  ╱       ╲   ╱    ╲  ╱
+          ●●  feature/a ●●   fix/b ●
+```
+
+Tres carriles permanentes que solo avanzan hacia arriba (`develop` → `test` → `main`)
+y burbujas cortas que entran a `develop`. Un hotfix es una burbuja que sale de
+`main` y regresa a `main`, y luego baja a `test` y `develop`.
+
+La historia anterior al 4 de diciembre de 2026 no sigue este flujo: no se reescribió
+para no romper los clones del equipo ni los PRs ya fusionados.
 
 ## Promover a pruebas y a producción
 
