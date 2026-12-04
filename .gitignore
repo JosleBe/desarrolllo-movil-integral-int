@@ -2,3 +2,4 @@
 .idea/
 todas las partes/
 .env
+*.code-workspace
