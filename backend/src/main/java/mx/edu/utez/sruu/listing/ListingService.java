@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.category.Category;
 import mx.edu.utez.sruu.category.CategoryRepository;
 import mx.edu.utez.sruu.audit.AuditAction;
@@ -164,7 +165,7 @@ public class ListingService {
 
     @Transactional(readOnly = true)
     public List<Listing> listAll(UUID adminId) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.LISTING_MODERATE);
         return listings.findAllByOrderByTitleAsc();
     }
 
@@ -283,7 +284,7 @@ public class ListingService {
 
     @Transactional
     public Listing moderate(UUID adminId, UUID listingId, ModerationAction action, String reason) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.LISTING_MODERATE);
         if (reason == null || reason.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "REASON_REQUIRED", "Indica el motivo.");
         }

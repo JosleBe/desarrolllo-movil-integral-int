@@ -39,7 +39,7 @@ public class PermissionService {
     public User change(
             UUID adminId, UUID targetId, ManagedPermission permission, boolean active,
             String reason) {
-        users.requireAdmin(adminId);
+        users.requirePermission(adminId, PermissionCodes.ROLE_ASSIGN);
         if (!accounts.existsById(targetId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "No existe esa cuenta.");
         }
@@ -49,7 +49,7 @@ public class PermissionService {
                     "Registra el motivo del cambio de permiso.");
         }
         final User target = users.setPermission(adminId, targetId, permission, active);
-        final String label = permission == ManagedPermission.RENTER ? "Rentador" : "Vendedor";
+        final String label = permission.label();
         audit.record(adminId,
                 active ? AuditAction.PERMISSION_REACTIVATED : AuditAction.PERMISSION_SUSPENDED,
                 "USER", targetId.toString(),

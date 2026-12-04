@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import mx.edu.utez.sruu.support.TestRoles;
 import mx.edu.utez.sruu.TestcontainersConfiguration;
 import mx.edu.utez.sruu.support.CapturingAccountMailer;
 import mx.edu.utez.sruu.support.CapturingMailer;
@@ -117,8 +118,8 @@ class AlexisFlowTest {
         registerAndVerify(sellerEmail);
         registerAndVerify(renterEmail);
         registerAndVerify("admin@utez.edu.mx");
-        jdbc.update("update users set perm_seller = true where email = ?", sellerEmail);
-        jdbc.update("update users set perm_admin = true where email = ?", "admin@utez.edu.mx");
+        TestRoles.grant(jdbc, sellerEmail, "VENDEDOR");
+        TestRoles.grant(jdbc, "admin@utez.edu.mx", "ADMIN");
         return login(sellerEmail) + "|" + login(renterEmail) + "|" + login("admin@utez.edu.mx");
     }
 

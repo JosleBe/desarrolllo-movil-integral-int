@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.common.ApiException;
 import mx.edu.utez.sruu.user.User;
 import mx.edu.utez.sruu.user.UserRepository;
@@ -100,7 +101,7 @@ public class NotificationService {
     /** HU-27: el Administrador notifica al Vendedor afectado. */
     @Transactional
     public AppNotification notifyAsAdmin(UUID adminId, UUID targetId, String title, String message) {
-        userService.requireAdmin(adminId);
+        userService.requirePermission(adminId, PermissionCodes.NOTIFICATION_SEND);
         return notifyUser(targetId, title, message);
     }
 }

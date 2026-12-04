@@ -2,6 +2,9 @@
 #   docker compose up -d db mail        # solo servicios; corre el backend con ./mvnw spring-boot:run
 #   docker compose up -d --build        # todo, incluido el backend en :8085 (8080 lo usa Jenkins)
 # Correo de prueba: http://localhost:8025 (Mailpit)
+# Base de datos: Flyway migra como "sruu" (dueño del esquema) y la API se conecta
+#   como "sruu_api" (privilegio mínimo, lo crea afterMigrate.sql). Ver
+#   backend/docs/base-de-datos.md.
 # Imágenes (HU-09): almacenamiento compatible con S3 (RustFS) en http://localhost:9000,
 #   consola en http://localhost:9001 (sruu / sruu-secret). Desde ./mvnw: SRUU_STORAGE_TYPE=s3
 
@@ -14,6 +17,23 @@ services:
       POSTGRES_PASSWORD: sruu
     ports:
       - "55432:5432" # puerto alto en el host para no chocar con otros PostgreSQL
+    # Logs de PostgreSQL: conexiones, DDL, esperas de bloqueo y consultas lentas.
+    command:
+      - postgres
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - log_statement=ddl
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - log_lock_waits=on
+      - -c
+      - "log_line_prefix=%m [%p] %q%u@%d/%a "
+      - -c
+      - password_encryption=scram-sha-256
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -51,6 +71,13 @@ services:
         condition: service_started
     environment:
       SRUU_DB_URL: jdbc:postgresql://db:5432/sruu
+      # Migraciones con el dueño; la API con su usuario de privilegio mínimo.
+      SPRING_FLYWAY_USER: sruu
+      SPRING_FLYWAY_PASSWORD: sruu
+      SRUU_DB_APP_USER: sruu_api
+      SRUU_DB_APP_PASSWORD: sruu_api_dev
+      SRUU_DB_USER: sruu_api
+      SRUU_DB_PASSWORD: sruu_api_dev
       SRUU_MAIL_HOST: mail
       SRUU_MAIL_PORT: "1025"
       SRUU_JWT_SECRET: ${SRUU_JWT_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}

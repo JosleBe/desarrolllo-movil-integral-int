@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import mx.edu.utez.sruu.support.TestRoles;
 import mx.edu.utez.sruu.TestcontainersConfiguration;
 import mx.edu.utez.sruu.support.CapturingAccountMailer;
 import mx.edu.utez.sruu.support.CapturingMailer;
@@ -99,8 +100,8 @@ class CatalogFlowTest {
     String sellerAndAdmin() throws Exception {
         final String seller = registerAndVerify("vendedor@utez.edu.mx");
         final String admin = registerAndVerify("admin@utez.edu.mx");
-        jdbc.update("update users set perm_seller = true where email = ?", seller);
-        jdbc.update("update users set perm_admin = true where email = ?", admin);
+        TestRoles.grant(jdbc, seller, "VENDEDOR");
+        TestRoles.grant(jdbc, admin, "ADMIN");
         return seller + "|" + admin;
     }
 
@@ -231,7 +232,7 @@ class CatalogFlowTest {
         void publicarComparteElArticuloYRespetaPermisosYEstados() throws Exception {
             final String seller = registerAndVerify("vendedor3@utez.edu.mx");
             registerAndVerify("comprador@utez.edu.mx");
-            jdbc.update("update users set perm_seller = true where email = ?", seller);
+            TestRoles.grant(jdbc, seller, "VENDEDOR");
             final String sellerToken = login(seller);
             final String buyerToken = login("comprador@utez.edu.mx");
             final String body = """

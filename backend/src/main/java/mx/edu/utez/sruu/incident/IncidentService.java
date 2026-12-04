@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.audit.AuditAction;
 import mx.edu.utez.sruu.audit.AuditService;
 import mx.edu.utez.sruu.common.ApiException;
@@ -60,7 +61,7 @@ public class IncidentService {
         final User reporter = users.find(reporterId);
         final Rental rental = rentals.findById(rentalId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "RENTAL_NOT_FOUND", "No existe esa renta."));
-        if (!rental.involves(reporterId) && !reporter.isReception()) {
+        if (!rental.involves(reporterId) && !reporter.hasPermission(PermissionCodes.INCIDENT_REPORT_ANY)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Solo las partes de la renta o Recepción pueden reportar incidencias.");
         }
@@ -100,7 +101,7 @@ public class IncidentService {
 
     @Transactional(readOnly = true)
     public List<IncidentResponse> list(UUID adminId, Incident.Status status) {
-        users.requireAdmin(adminId);
+        users.requirePermission(adminId, PermissionCodes.INCIDENT_MANAGE);
         return (status == null ? incidents.newestFirst() : incidents.byStatus(status)).stream()
                 .map(i -> IncidentResponse.of(i, title(i), null))
                 .toList();
@@ -109,7 +110,7 @@ public class IncidentService {
     /** Detalle con evidencia e historial de la renta involucrada. */
     @Transactional(readOnly = true)
     public IncidentResponse detail(UUID adminId, UUID incidentId) {
-        users.requireAdmin(adminId);
+        users.requirePermission(adminId, PermissionCodes.INCIDENT_MANAGE);
         final Incident incident = load(incidentId);
         final RentalResponse rental = rentals.findById(incident.getRentalId())
                 .map(r -> RentalResponse.of(r, false, history.of(r.getId())))
@@ -120,7 +121,7 @@ public class IncidentService {
     @Transactional
     public IncidentResponse update(
             UUID adminId, UUID incidentId, Incident.Status status, String resolution) {
-        users.requireAdmin(adminId);
+        users.requirePermission(adminId, PermissionCodes.INCIDENT_MANAGE);
         final Incident incident = load(incidentId);
         if (!incident.isOpen()) {
             throw new ApiException(HttpStatus.CONFLICT, "INCIDENT_CLOSED",

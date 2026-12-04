@@ -2,6 +2,7 @@ package mx.edu.utez.sruu.config;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import mx.edu.utez.sruu.listing.Listing;
 import mx.edu.utez.sruu.listing.ListingRepository;
 import mx.edu.utez.sruu.listing.RentalPeriod;
+import mx.edu.utez.sruu.user.Role;
+import mx.edu.utez.sruu.user.RoleCode;
+import mx.edu.utez.sruu.user.RoleRepository;
 import mx.edu.utez.sruu.user.User;
 import mx.edu.utez.sruu.user.UserRepository;
 
@@ -66,16 +70,19 @@ class DemoDataSeeder implements ApplicationRunner {
                 Map.of(RentalPeriod.DAY, new BigDecimal("40")), "25"));
 
     private final UserRepository users;
+    private final RoleRepository roles;
     private final ListingRepository listings;
     private final PasswordEncoder encoder;
     private final Clock clock;
 
     DemoDataSeeder(
             UserRepository users,
+            RoleRepository roles,
             ListingRepository listings,
             PasswordEncoder encoder,
             Clock clock) {
         this.users = users;
+        this.roles = roles;
         this.listings = listings;
         this.encoder = encoder;
         this.clock = clock;
@@ -94,11 +101,24 @@ class DemoDataSeeder implements ApplicationRunner {
                 user.markVerified(clock.instant());
             }
             user.updateContact(null, demo.phone());
-            user.setPermissions(demo.renter(), demo.seller(), demo.reception(), demo.admin());
+            user.replaceRoles(rolesOf(demo), clock.instant());
             users.save(user);
             log.info("Cuenta demo lista: {} / {}", demo.email(), demo.password());
         }
         seedListings();
+    }
+
+    private List<Role> rolesOf(Demo demo) {
+        final List<Role> granted = new ArrayList<>();
+        if (demo.renter()) granted.add(role(RoleCode.RENTADOR));
+        if (demo.seller()) granted.add(role(RoleCode.VENDEDOR));
+        if (demo.reception()) granted.add(role(RoleCode.RECEPCION));
+        if (demo.admin()) granted.add(role(RoleCode.ADMIN));
+        return granted;
+    }
+
+    private Role role(RoleCode code) {
+        return roles.findByCode(code).orElseThrow();
     }
 
     /** Solo si el catálogo está vacío: no duplica ni pisa publicaciones reales. */
