@@ -46,6 +46,16 @@ public class AuditEntry {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Contexto de la petición que originó la acción (null en tareas programadas). */
+    @Column(name = "ip_address", length = 45)
+    private String ipAddress;
+
+    @Column(name = "user_agent", length = 300)
+    private String userAgent;
+
+    @Column(name = "request_id", length = 64)
+    private String requestId;
+
     protected AuditEntry() {}
 
     public static AuditEntry record(
@@ -72,6 +82,17 @@ public class AuditEntry {
         return entry;
     }
 
+    public AuditEntry withRequest(String ipAddress, String userAgent, String requestId) {
+        this.ipAddress = truncate(ipAddress, 45);
+        this.userAgent = truncate(userAgent, 300);
+        this.requestId = truncate(requestId, 64);
+        return this;
+    }
+
+    private static String truncate(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
+    }
+
     public UUID getId() { return id; }
     public UUID getActorId() { return actorId; }
     public String getActorName() { return actorName; }
@@ -82,4 +103,7 @@ public class AuditEntry {
     public String getNewState() { return newState; }
     public String getReason() { return reason; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getIpAddress() { return ipAddress; }
+    public String getUserAgent() { return userAgent; }
+    public String getRequestId() { return requestId; }
 }

@@ -2,13 +2,19 @@ package mx.edu.utez.sruu.user;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 @Entity
@@ -50,21 +56,13 @@ public class User {
     @Column(length = 20)
     private String phone;
 
-    /** Permiso de Rentador: buscar y solicitar útiles. */
-    @Column(name = "perm_renter", nullable = false)
-    private boolean renter;
-
-    /** Permiso de Vendedor: publicar útiles. Independiente de {@link #renter} (RN-02). */
-    @Column(name = "perm_seller", nullable = false)
-    private boolean seller;
-
-    /** Rol operativo de Recepción (Épica 4). */
-    @Column(name = "perm_reception", nullable = false)
-    private boolean reception;
-
-    /** Rol de Administrador (Épica 5). */
-    @Column(name = "perm_admin", nullable = false)
-    private boolean admin;
+    /**
+     * Roles de la cuenta (tabla {@code user_roles}). Rentador y Vendedor son
+     * independientes (RN-02); Recepción y Administrador son roles operativos.
+     */
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.EAGER)
+    private Set<RoleAssignment> roleAssignments = new HashSet<>();
 
     @Column(name = "credit_balance", nullable = false)
     private BigDecimal creditBalance;
@@ -102,7 +100,7 @@ public class User {
 
     /** Sin Rentador ni Vendedor: perfil restringido de solo lectura (HU-04). */
     public boolean isRestricted() {
-        return !renter && !seller;
+        return !isRenter() && !isSeller();
     }
 
     /** HU-04: el correo institucional nunca cambia; solo nombre y teléfono. */
@@ -115,20 +113,37 @@ public class User {
         }
     }
 
-    /** Cambia un solo permiso sin tocar el otro (RN-02). */
-    public void setPermission(ManagedPermission permission, boolean active) {
-        switch (permission) {
-            case RENTER -> this.renter = active;
-            case SELLER -> this.seller = active;
+    public boolean hasRole(RoleCode code) {
+        return roleAssignments.stream().anyMatch(a -> a.getRole().getCode() == code);
+    }
+
+    /** El permiso viene de cualquiera de los roles de la cuenta. */
+    public boolean hasPermission(String permissionCode) {
+        return roleAssignments.stream().anyMatch(a -> a.getRole().grants(permissionCode));
+    }
+
+    public Set<RoleCode> roleCodes() {
+        final Set<RoleCode> codes = new HashSet<>();
+        roleAssignments.forEach(a -> codes.add(a.getRole().getCode()));
+        return codes;
+    }
+
+    /** Otorga un rol sin tocar los demás (RN-02). No hace nada si ya lo tiene. */
+    public void grantRole(Role role, UUID grantedBy, Instant now) {
+        if (!hasRole(role.getCode())) {
+            roleAssignments.add(new RoleAssignment(this, role, grantedBy, now));
         }
     }
 
-    /** Solo para datos de demostración y pruebas. */
-    public void setPermissions(boolean renter, boolean seller, boolean reception, boolean admin) {
-        this.renter = renter;
-        this.seller = seller;
-        this.reception = reception;
-        this.admin = admin;
+    /** Quita un rol sin tocar los demás (RN-02). */
+    public void revokeRole(RoleCode code) {
+        roleAssignments.removeIf(a -> a.getRole().getCode() == code);
+    }
+
+    /** Deja exactamente estos roles. Solo para datos de demostración. */
+    public void replaceRoles(Collection<Role> roles, Instant now) {
+        roleAssignments.removeIf(a -> roles.stream().noneMatch(r -> r.getCode() == a.getRole().getCode()));
+        roles.forEach(r -> grantRole(r, null, now));
     }
 
     public void adjustCredit(BigDecimal amount) {
@@ -166,10 +181,7 @@ public class User {
         this.passwordHash = passwordHash;
         this.deletedAt = now;
         this.phone = null;
-        this.renter = false;
-        this.seller = false;
-        this.reception = false;
-        this.admin = false;
+        this.roleAssignments.clear();
     }
 
     public UUID getId() {
@@ -201,19 +213,19 @@ public class User {
     }
 
     public boolean isRenter() {
-        return renter;
+        return hasRole(RoleCode.RENTADOR);
     }
 
     public boolean isSeller() {
-        return seller;
+        return hasRole(RoleCode.VENDEDOR);
     }
 
     public boolean isReception() {
-        return reception;
+        return hasRole(RoleCode.RECEPCION);
     }
 
     public boolean isAdmin() {
-        return admin;
+        return hasRole(RoleCode.ADMIN);
     }
 
     public Instant getDeletedAt() {

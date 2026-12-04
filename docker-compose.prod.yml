@@ -4,7 +4,9 @@
 # Si falta una variable obligatoria, compose se detiene y dice cuál.
 # Diferencias con docker-compose.yml (desarrollo): sin cuentas demo, sin Mailpit,
 # sin pago simulado, la base de datos no se publica y no hay valores por defecto
-# para secretos.
+# para secretos. La API se conecta con un usuario de privilegio mínimo
+# (SRUU_DB_APP_USER) y Flyway migra con el dueño (SRUU_DB_USER). Los logs de la
+# API quedan en JSON en el volumen backend-logs (ver backend/docs/base-de-datos.md).
 
 services:
   db:
@@ -14,7 +16,29 @@ services:
       POSTGRES_DB: sruu
       POSTGRES_USER: ${SRUU_DB_USER:?Define SRUU_DB_USER en .env}
       POSTGRES_PASSWORD: ${SRUU_DB_PASSWORD:?Define SRUU_DB_PASSWORD en .env}
+    # Logs de PostgreSQL: conexiones, DDL, esperas de bloqueo y consultas lentas.
+    command:
+      - postgres
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - log_statement=ddl
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - log_lock_waits=on
+      - -c
+      - "log_line_prefix=%m [%p] %q%u@%d/%a "
+      - -c
+      - password_encryption=scram-sha-256
     # Sin "ports": solo el backend la alcanza por la red interna de Docker.
+    logging: &rotated-logs
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -44,8 +68,17 @@ services:
         condition: service_started
     environment:
       SRUU_DB_URL: jdbc:postgresql://db:5432/sruu
-      SRUU_DB_USER: ${SRUU_DB_USER}
-      SRUU_DB_PASSWORD: ${SRUU_DB_PASSWORD}
+      # Flyway (dueño del esquema) y API (solo DML, sin DDL ni borrar la bitácora).
+      SPRING_FLYWAY_USER: ${SRUU_DB_USER}
+      SPRING_FLYWAY_PASSWORD: ${SRUU_DB_PASSWORD}
+      SRUU_DB_APP_USER: ${SRUU_DB_APP_USER:-sruu_api}
+      SRUU_DB_APP_PASSWORD: ${SRUU_DB_APP_PASSWORD:?Define SRUU_DB_APP_PASSWORD en .env}
+      SRUU_DB_USER: ${SRUU_DB_APP_USER:-sruu_api}
+      SRUU_DB_PASSWORD: ${SRUU_DB_APP_PASSWORD}
+
+      # Logs JSON (ECS) en consola y en /app/logs (rotados y comprimidos).
+      SPRING_PROFILES_ACTIVE: prod
+      SRUU_LOG_DIR: /app/logs
 
       SRUU_JWT_SECRET: ${SRUU_JWT_SECRET:?Define SRUU_JWT_SECRET en .env (openssl rand -base64 48)}
       SRUU_SEED_DEMO: "false"
@@ -74,7 +107,11 @@ services:
       SRUU_STRIPE_WEBHOOK_SECRET: ${SRUU_STRIPE_WEBHOOK_SECRET:?Define SRUU_STRIPE_WEBHOOK_SECRET en .env}
     ports:
       - "8085:8085" # 8080 lo usa Jenkins
+    logging: *rotated-logs
+    volumes:
+      - backend-logs:/app/logs
 
 volumes:
   db-data:
   storage-data:
+  backend-logs:

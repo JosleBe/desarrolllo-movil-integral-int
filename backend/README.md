@@ -8,6 +8,7 @@ docker compose up -d db mail                     # desde la raíz del repo
 SRUU_SEED_DEMO=true ./mvnw spring-boot:run       # API en http://localhost:8085/api
 ```
 - Base de datos: `localhost:55432` (usuario/clave/base `sruu`).
+- Roles y permisos, auditoría, usuarios de PostgreSQL y logs: [`docs/base-de-datos.md`](docs/base-de-datos.md).
 - Bandeja de correo (Mailpit): http://localhost:8025
 
 ## Pruebas
@@ -29,7 +30,11 @@ SRUU_SEED_DEMO=true ./mvnw spring-boot:run       # API en http://localhost:8085/
 ## Configuración
 | Variable | Por defecto | Uso |
 |---|---|---|
-| `SRUU_DB_URL` / `SRUU_DB_USER` / `SRUU_DB_PASSWORD` | `jdbc:postgresql://localhost:55432/sruu`, `sruu`, `sruu` | Conexión a PostgreSQL |
+| `SRUU_DB_URL` / `SRUU_DB_USER` / `SRUU_DB_PASSWORD` | `jdbc:postgresql://localhost:55432/sruu`, `sruu`, `sruu` | Conexión de la API a PostgreSQL |
+| `SPRING_FLYWAY_USER` / `SPRING_FLYWAY_PASSWORD` | (la conexión de la API) | Dueño del esquema con el que migra Flyway |
+| `SRUU_DB_APP_USER` / `SRUU_DB_APP_PASSWORD` | vacío | Usuario de privilegio mínimo que crea `afterMigrate.sql` para la API |
+| `SPRING_PROFILES_ACTIVE` | vacío | `prod`: logs JSON en consola y archivos rotados |
+| `SRUU_LOG_LEVEL` / `SRUU_LOG_SQL` / `SRUU_LOG_DIR` | `INFO` / `WARN` / `logs` | Niveles y carpeta de logs |
 | `SRUU_JWT_SECRET` | clave de desarrollo | Clave HMAC (≥ 32 bytes). **Obligatoria en producción.** |
 | `SRUU_JWT_TTL` | `8h` | Vigencia de la sesión |
 | `SRUU_MAIL_HOST` / `SRUU_MAIL_PORT` | `localhost` / `1025` | SMTP |
@@ -45,7 +50,7 @@ SRUU_SEED_DEMO=true ./mvnw spring-boot:run       # API en http://localhost:8085/
 ```
 mx.edu.utez.sruu
 ├── auth/         # HU-01..03: registro, verificación por código, login/logout JWT
-├── user/         # HU-04 perfil, permisos por cuenta (HU-05) y su suspensión con motivo (HU-24/25)
+├── user/         # HU-04 perfil, roles y permisos (RBAC, HU-05) y su suspensión con motivo (HU-24/25)
 ├── account/      # HU-28..31 seguridad de la cuenta y saldo a favor (HU-40)
 ├── listing/      # HU-06..11, HU-27, HU-35: publicaciones, precios, galería y disponibilidad
 ├── rental/       # HU-12..17, HU-36..40: solicitud, aprobación, pago, QR firmado, historial
@@ -53,6 +58,7 @@ mx.edu.utez.sruu
 ├── incident/     # HU-22/23: incidencias y su resolución
 ├── media/        # HU-09: subida, optimización y almacenamiento de fotos (local o S3)
 ├── audit/        # HU-26: bitácora de solo inserción con filtros
+├── logging/      # requestId/usuario en el MDC, log de acceso y contexto de auditoría en la BD
 ├── category/ chat/ favorite/ notification/ review/ report/ admin/   # HU-32..52
 ├── common/       # Errores {code, message} y fechas
 └── config/       # Seguridad, CORS, propiedades, reloj, datos demo

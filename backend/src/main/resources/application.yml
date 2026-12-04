@@ -5,12 +5,32 @@ spring:
     url: ${SRUU_DB_URL:jdbc:postgresql://localhost:55432/sruu}
     username: ${SRUU_DB_USER:sruu}
     password: ${SRUU_DB_PASSWORD:sruu}
+    hikari:
+      pool-name: sruu-db
+      maximum-pool-size: ${SRUU_DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 10000
+      # Aviso en el log si una conexión no se devuelve al pool en 60 s.
+      leak-detection-threshold: 60000
+      data-source-properties:
+        # Aparece en pg_stat_activity y en los logs de PostgreSQL.
+        ApplicationName: sruu-backend
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        # Carga en lotes los roles de varias cuentas (evita N+1 en /admin/users).
+        default_batch_fetch_size: 50
   flyway:
     enabled: true
+    # Las migraciones corren con el dueño del esquema (SPRING_FLYWAY_USER /
+    # SPRING_FLYWAY_PASSWORD) y la API con un usuario de privilegio mínimo
+    # (ver afterMigrate.sql y docs/base-de-datos.md). Vacío: un solo usuario.
+    placeholders:
+      app_db_user: ${SRUU_DB_APP_USER:}
+      app_db_password: ${SRUU_DB_APP_PASSWORD:}
   mail:
     host: ${SRUU_MAIL_HOST:localhost}
     port: ${SRUU_MAIL_PORT:1025}
@@ -37,6 +57,27 @@ server:
   error:
     include-message: never
     include-stacktrace: never
+
+logging:
+  # Configuración de appenders en logback-spring.xml. Aquí solo niveles y rutas.
+  level:
+    root: INFO
+    mx.edu.utez.sruu: ${SRUU_LOG_LEVEL:INFO}
+    # Una línea por petición HTTP (método, ruta, estado, duración).
+    sruu.http: INFO
+    # Inicios de sesión, accesos denegados y cambios de permisos.
+    sruu.security: INFO
+    org.flywaydb: INFO
+    com.zaxxer.hikari.pool.ProxyLeakTask: WARN
+    # SQL de Hibernate apagado; SRUU_LOG_SQL=DEBUG para verlo en desarrollo.
+    org.hibernate.SQL: ${SRUU_LOG_SQL:WARN}
+    org.hibernate.orm.jdbc.bind: ${SRUU_LOG_SQL_PARAMS:WARN}
+  pattern:
+    # Petición y cuenta en cada línea del log de consola (desarrollo).
+    correlation: "[%X{requestId:-} %X{userId:-}] "
+  file:
+    # Carpeta de los archivos de log con el perfil prod (ver logback-spring.xml).
+    path: ${SRUU_LOG_DIR:logs}
 
 management:
   endpoints:

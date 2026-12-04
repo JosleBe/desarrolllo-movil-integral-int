@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.user.UserService;
 
 @RestController
@@ -47,7 +48,7 @@ class CategoryController {
 
     @GetMapping("/admin/categories")
     List<CategoryResponse> admin(@AuthenticationPrincipal Jwt jwt) {
-        userService.requireAdmin(subject(jwt));
+        userService.requirePermission(subject(jwt), PermissionCodes.CATEGORY_MANAGE);
         return service.forAdmin().stream().map(CategoryResponse::of).toList();
     }
 
@@ -84,7 +85,7 @@ class CategoryController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID id,
             @RequestParam(defaultValue = "Baja lógica solicitada") String reason) {
-        userService.requireAdmin(subject(jwt));
+        userService.requirePermission(subject(jwt), PermissionCodes.CATEGORY_MANAGE);
         return CategoryResponse.of(service.setActive(subject(jwt), id, false, reason));
     }
 

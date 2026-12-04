@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.sruu.user.PermissionCodes;
 import mx.edu.utez.sruu.account.BalanceMovement;
 import mx.edu.utez.sruu.account.BalanceMovementRepository;
 import mx.edu.utez.sruu.account.BalanceService;
@@ -439,7 +440,7 @@ public class RentalService {
     public RentalResponse detail(UUID actorId, UUID rentalId) {
         final Rental rental = load(rentalId);
         final User actor = users.find(actorId);
-        if (!rental.involves(actorId) && !actor.isReception() && !actor.isAdmin()) {
+        if (!rental.involves(actorId) && !actor.hasPermission(PermissionCodes.RENTAL_VIEW_ANY)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "No participas en esta renta.");
         }
@@ -452,7 +453,7 @@ public class RentalService {
     @Transactional(readOnly = true)
     public List<RentalResponse> all(UUID actorId) {
         final User actor = users.find(actorId);
-        if (!actor.isAdmin() && !actor.isReception()) {
+        if (!actor.hasPermission(PermissionCodes.RENTAL_VIEW_ANY)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "No tienes permiso para esta acción.");
         }
